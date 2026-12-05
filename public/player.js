@@ -591,7 +591,8 @@
     if (!g) return 'game';
     const t = Date.now() + S.offset;
     if (g.status === 'setup') return 'lobby';
-    if (g.status === 'ended' || (g.ends_at && t >= g.ends_at)) return 'over';
+    // On autopilot the results (and, in Snap Judgment, the voting) are on the phones, so don't lock them.
+    if (g.status === 'ended' || (g.ends_at && t >= g.ends_at)) return g.autopilot && g.revealed ? 'game' : 'over';
     if (g.started_at && t < g.started_at) return 'countdown';
     if (g.started_at && t < g.started_at + 1500) return 'go';
     return 'game';
@@ -955,13 +956,16 @@
     if (!p) { closeDetail(); return; }
     const f = findFor(p.id);
     const live = S.data.game.status === 'live';
+    const snap = S.data.game.kind === 'snap'; // photo prompts, voted on after the results
+    if (snap && revealed()) { renderGallery(p, el); return; }
     const others = revealed() ? S.data.teams.filter((t) => t.id !== S.data.me.team_id && S.data.finds.some((x) => x.photo_id === p.id && x.team_id === t.id && x.counted)) : [];
     let action;
     if (f && revealed()) action = f.counted ? `<div class="note good"><b>✓ Counted!</b> ${f.player_name ? 'Sent by ' + byWho(f) : 'Added by the judge'}.</div>` : `<div class="note"><b>✕ Didn't count.</b> Sent by ${byWho(f)}, but it wasn't the right spot.</div>`;
     else if (!f && queuedFor(p.id)) action = `<div class="note">📶 <b>Saved on your phone.</b> It will send by itself when you have signal.</div>`;
-    else if (f) action = `<div class="note good"><b>✓ Sent</b> by ${byWho(f)} at ${timeText(f.created_at)}. You'll find out if it counted at the end.</div>
-      ${live ? '<button class="btn-ghost" id="againBtn">Wrong spot? Send it again</button>' : ''}`;
-    else if (live) action = `<button class="btn-primary btn-big" id="foundBtn">📸 I found it! Take the picture</button>
+    else if (f) action = `<div class="note good"><b>✓ Sent</b> by ${byWho(f)} at ${timeText(f.created_at)}. ${snap ? 'Everyone votes on the pictures when time is up.' : "You'll find out if it counted at the end."}</div>
+      ${live ? `<button class="btn-ghost" id="againBtn">${snap ? 'Got a better one? Send it again' : 'Wrong spot? Send it again'}</button>` : ''}`;
+    else if (live) action = snap ? '<button class="btn-primary btn-big" id="foundBtn">📸 Take the picture</button>'
+      : `<button class="btn-primary btn-big" id="foundBtn">📸 I found it! Take the picture</button>
       <button class="btn-ghost" id="noPicBtn">Send without a picture</button>`;
     else action = `<div class="note info">${S.data.game.status === 'setup' ? 'You can send pictures once the game starts.' : 'The game is over.'}</div>`;
     el.innerHTML = `
@@ -977,17 +981,40 @@
     $('#backBtn').onclick = () => closeDetail();
     const cmp = $('#compare'); if (cmp) cmp.onclick = () => cmp.classList.toggle('big');
     const start = (replace, withPic) => {
-      S.warm = getFix(15000, 20); S.pending = { photo_id: p.id, replace };
+      S.warm = snap ? null : getFix(15000, 20); S.pending = { photo_id: p.id, replace };
       if (withPic) { $('#cam').value = ''; $('#cam').click(); } else checkIn(null);
     };
     const fb = $('#foundBtn'); if (fb) fb.onclick = () => start(false, true);
     const nb = $('#noPicBtn'); if (nb) nb.onclick = () => start(false, false);
     const ab = $('#againBtn');
     if (ab) ab.onclick = () => {
-      sheet(`<div class="emoji">🔁</div><h2>Send #${numOf(p.id)} again?</h2><p class="muted">Your team's new picture and location replace the old one. Only the newest one counts.</p>
+      sheet(`<div class="emoji">🔁</div><h2>Send #${numOf(p.id)} again?</h2><p class="muted">${snap ? "Your team's new picture replaces the old one." : "Your team's new picture and location replace the old one. Only the newest one counts."}</p>
         <button class="btn-primary btn-big" id="againYes">Take a new picture</button><button class="btn-big" data-close>Cancel</button>`);
       $('#againYes').onclick = () => { $('#sheet')?.remove(); start(true, true); };
     };
+  }
+
+  // Snap Judgment, after the results: every team's picture for this prompt, and your one vote.
+  function renderGallery(p, el) {
+    const pics = S.data.finds.filter((f) => f.photo_id === p.id && f.proof);
+    const myVote = store.get('vote:' + S.data.game.id);
+    const team = (id) => S.data.teams.find((t) => t.id === id) || { name: '', color: '#666' };
+    el.innerHTML = `
+      <div class="detail-top"><button class="btn-small" id="backBtn">← Back</button><span class="grow"></span><b>${ptsText(p.points)}</b></div>
+      <h2 class="detail-title">${esc(p.title || '#' + numOf(p.id))}</h2>
+      <p class="muted small">You have one vote in this game, for another team's picture. Each vote is a point. You can move it.</p>
+      ${pics.length ? pics.map((f) => {
+        const t = team(f.team_id), mine = f.team_id === S.data.me.team_id;
+        return `<figure class="gal"><img src="${esc(f.proof)}" alt="${esc(t.name)} team's picture" loading="lazy">
+          <figcaption><span class="swatch" style="background:${esc(t.color)}"></span><b>${esc(t.name)}</b>${f.player_name ? ' · ' + esc(f.player_name) : ''}<span class="grow"></span>${f.votes ? `<b>${f.votes} vote${f.votes === 1 ? '' : 's'}</b>` : ''}</figcaption>
+          ${mine ? '' : myVote === f.id ? '<div class="note good"><b>✓ Your vote</b></div>' : `<button class="btn-primary" data-vote="${esc(f.id)}">Vote for this one</button>`}</figure>`;
+      }).join('') : '<div class="note info">Nobody sent a picture for this one.</div>'}`;
+    $('#backBtn').onclick = () => closeDetail();
+    el.querySelectorAll('[data-vote]').forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { await api('/api/vote', { find_id: b.dataset.vote }); store.set('vote:' + S.data.game.id, b.dataset.vote); await poll(true); renderDetail(); }
+      catch (e) { if (!e.handled) alert(e.message); b.disabled = false; }
+    });
   }
 
   // ---------- check-in ----------
@@ -997,11 +1024,13 @@
   }
 
   async function checkIn(file) {
-    sheet(`<div class="spinner"></div><h2>Getting your location…</h2><p class="muted">Hold still for a few seconds.</p>`);
+    const snap = S.data.game.kind === 'snap';
+    sheet(snap ? '<div class="spinner"></div><h2>Sending…</h2>' : `<div class="spinner"></div><h2>Getting your location…</h2><p class="muted">Hold still for a few seconds.</p>`);
     let proof = null;
     if (file) proof = await shrink(file, 900, 0.6).catch(() => null);
     let fix;
-    try { fix = await S.warm; } catch {
+    if (snap) fix = { lat: null, lng: null, acc: null }; // judged by people, not by where you stood
+    else try { fix = await S.warm; } catch {
       // Fall back to a recent background fix, then one more try, before giving up.
       if (S.fix && Date.now() - S.fix.at < 90000) fix = S.fix;
       else fix = await getFix(10000, 50).catch(() => null);
@@ -1078,7 +1107,7 @@
     }
     const back = '<button class="btn-primary btn-big" data-close data-back>Back to photos</button>';
     const msgs = {
-      submitted: `<div class="emoji">📸</div><h1>Sent!</h1><p class="muted">Your picture and location are in. You'll find out what counted when the results are revealed at the end.</p>${back}`,
+      submitted: `<div class="emoji">📸</div><h1>Sent!</h1><p class="muted">${S.data.game.kind === 'snap' ? 'Your picture is in. Everyone votes on the pictures when time is up.' : "Your picture and location are in. You'll find out what counted when the results are revealed at the end."}</p>${back}`,
       already: `<div class="emoji">✅</div><h2>Your team already sent this one.</h2><p class="muted">Only one answer per team counts. Sending yours replaces your teammate's, even if theirs was right.</p>
         ${back}<button class="btn-big" id="replaceBtn">Send mine instead</button>`,
       not_started: `<div class="emoji">⏰</div><h2>The game hasn't started yet.</h2><button class="btn-primary btn-big" data-close>OK</button>`,

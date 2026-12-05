@@ -62,14 +62,35 @@
   }
 
   // ---------- my games ----------
-  async function newGame() {
-    const name = prompt('Name your game', 'Our game');
-    if (name === null) return;
-    try {
-      if (!H.token) setToken((await call('/auth/start', 'POST')).token);
-      const g = await call('/admin/game', 'POST', { name: name.trim() || 'Our game' });
-      location.href = `/${g.code}/host`;
-    } catch (err) { alert(err.message); }
+  const GAMES = [
+    ['snap', 'Snap Judgment', 'A list of things to photograph. Works anywhere, no setup. Everyone votes on the pictures at the end.'],
+    ['spot', 'Déjà View', 'You take photos around the neighborhood. Teams race to stand in the same spots.'],
+  ];
+  const PACKS = [['friends', 'Friends'], ['family', 'Family'], ['icebreaker', 'Ice breaker'], ['teamday', 'Team day'], ['holiday', 'Holiday gathering'], ['date', 'Just two of you']];
+  function newGame() {
+    page(`
+      <h1 class="home-title">New game</h1>
+      <form id="ngForm" class="stack">
+        <div><label for="ngName">Name</label><input id="ngName" value="Our game" maxlength="60" required></div>
+        <fieldset class="pick"><legend>Which game?</legend>${GAMES.map(([k, n, d], i) => `
+          <label class="card pick-row"><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'}><span><b>${n}</b><br><span class="small muted">${d}</span></span></label>`).join('')}</fieldset>
+        <div id="packRow"><label for="ngPack">Start with a pack of prompts</label><select id="ngPack">${PACKS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div>
+        <button class="btn-primary btn-big">Make the game</button>
+        <button type="button" class="btn-big" id="ngBack">Back</button>
+        <p class="error" id="ngErr" role="alert"></p>
+      </form>`);
+    const kind = () => document.querySelector('[name=kind]:checked').value;
+    document.querySelectorAll('[name=kind]').forEach((r) => r.onchange = () => { $('#packRow').hidden = kind() !== 'snap'; });
+    $('#ngBack').onclick = () => (H.token ? home() : welcome());
+    $('#ngForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button'); btn.disabled = true;
+      try {
+        if (!H.token) setToken((await call('/auth/start', 'POST')).token);
+        const g = await call('/admin/game', 'POST', { name: $('#ngName').value.trim() || 'Our game', kind: kind(), pack: $('#ngPack').value });
+        location.href = `/${g.code}/host`;
+      } catch (err) { $('#ngErr').textContent = err.message; btn.disabled = false; }
+    };
   }
 
   async function home(note) {
@@ -83,7 +104,7 @@
       ${games.length ? `<div class="game-list">${games.map((g) => `
         <a class="card game-row" href="/${esc(g.code)}/host">
           <span class="game-code">${esc(g.code || '')}</span>
-          <span class="grow"><b>${esc(g.name)}</b><br><span class="small muted">${STATUS[g.status] || g.status} · ${g.players} player${g.players === 1 ? '' : 's'} · ${g.photos} photo${g.photos === 1 ? '' : 's'}</span></span>
+          <span class="grow"><b>${esc(g.name)}</b><br><span class="small muted">${g.kind === 'snap' ? 'Snap Judgment' : 'Déjà View'} · ${STATUS[g.status] || g.status} · ${g.players} player${g.players === 1 ? '' : 's'}</span></span>
           <span aria-hidden="true">›</span>
         </a>`).join('')}</div>` : '<p class="muted">No games yet.</p>'}
       <div class="card stack">

@@ -401,7 +401,13 @@
           <details class="card sec fold" id="setsSec"><summary><h2>Photo sets</h2><span class="sum" id="setsSum"></span></summary><div id="setsCard"><p class="small muted">Loading…</p></div></details>
           <details class="card sec fold" id="adminsSec"><summary><h2>Admins</h2><span class="sum" id="adminsSum"></span></summary><div id="adminsCard"><p class="small muted">Loading…</p></div></details>
         </div>
-        <section class="card stack sec">
+        ${game.kind === 'snap' ? `<section class="card stack sec">
+          <h2>Prompts <span class="count">${photos.length}</span></h2>
+          <p class="small muted">What teams have to photograph. Everyone votes on the pictures at the end.</p>
+          <form id="promptForm" class="row"><input id="promptText" class="grow" maxlength="120" placeholder="e.g. Your whole team off the ground" aria-label="New prompt"><button class="btn-primary">Add</button></form>
+          <div class="row"><select id="packSel" aria-label="Pack"></select><button class="btn-small" id="packAdd">Add this pack</button></div>
+        </section>` : ''}
+        <section class="card stack sec"${game.kind === 'snap' ? ' hidden' : ''}>
           <h2>Photos <span class="count">${photos.length}</span></h2>
           <p class="small muted">${counts[0]} easy · ${counts[1]} medium · ${counts[2]} hard</p>
           <div class="drop" id="drop">
@@ -434,6 +440,11 @@
     drop.ondragleave = () => drop.classList.remove('over');
     drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); upload([...e.dataTransfer.files]); };
     $('#files').onchange = (e) => upload([...e.target.files]);
+    if ($('#promptForm')) {
+      $('#promptForm').onsubmit = async (e) => { e.preventDefault(); const text = $('#promptText').value.trim(); if (!text) return; await api('/prompts', 'POST', { text }); await refresh(); renderSetup(); };
+      api('/packs').then((r) => { if ($('#packSel')) $('#packSel').innerHTML = r.packs.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.count})</option>`).join(''); }).catch(() => {});
+      $('#packAdd').onclick = async () => { await api('/prompts', 'POST', { pack: $('#packSel').value }); await refresh(); renderSetup(); };
+    }
     bindRows();
     renderSets();
     renderAdmins();

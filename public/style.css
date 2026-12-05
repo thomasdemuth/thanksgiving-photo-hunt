@@ -604,3 +604,9 @@ body.big .ta > * { zoom: .75; }
 
 /* Typing a join code */
 .code-in { text-align: center; text-transform: uppercase; letter-spacing: .3em; font-weight: 800; font-size: var(--fs-display) !important; min-height: 64px !important; }
+
+/* Snap Judgment: every team's picture for a prompt */
+.gal { margin: 0 0 var(--sp-5); }
+.gal img { width: 100%; border-radius: var(--radius); }
+.gal figcaption { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.gal button { width: 100%; }
