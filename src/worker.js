@@ -1,5 +1,7 @@
-// Thanksgiving Photo Hunt: one Worker serving the JSON API and photos.
+// One Worker serving the JSON API and photos.
 // Static files in /public are served by Cloudflare before this runs.
+
+import { PACKS, promptCard } from './packs.js';
 
 const DEFAULT_TEAMS = [
   ['Red', '#ee352e'], ['Blue', '#0039a6'], ['Green', '#00933c'], ['Orange', '#e8590c'],
@@ -295,6 +297,19 @@ async function serveImage(env, key) {
   });
 }
 
+// Add prompts to a Snap Judgment game. Each gets a drawn card stored as its picture.
+async function addPrompts(env, gameId, list) {
+  const start = (await env.DB.prepare('SELECT COALESCE(MAX(sort), 0) AS n FROM photos WHERE game_id = ?').bind(gameId).first()).n;
+  const stmts = [];
+  for (let i = 0; i < list.length; i++) {
+    const [text, d] = list[i], key = `prompt/${id()}.svg`;
+    await env.PHOTOS.put(key, promptCard(text, start + i), { metadata: { type: 'image/svg+xml' } });
+    stmts.push(env.DB.prepare('INSERT INTO photos (id, game_id, title, difficulty, points, image_key, thumb_key, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id(), gameId, text, d, POINTS[d] || 1, key, key, start + i + 1));
+  }
+  await env.DB.batch(stmts);
+}
+
 async function putImage(env, file, prefix) {
   if (!file || typeof file === 'string') return null;
   const key = `${prefix}/${id()}.jpg`;
@@ -390,7 +405,7 @@ async function gameState(env, game) {
   const ver = [game.version || 0, effectiveStatus(game), game.ends_at, game.revealed_at, game.started_at].join('|');
   const hit = stateCache.get(game.id);
   if (hit && hit.ver === ver && now() - hit.at < STATE_TTL_MS) return hit.data;
-  const [teams, photos, finds, players, msgs] = await env.DB.batch([
+  const [teams, photos, finds, players, msgs, voteRows] = await env.DB.batch([
     env.DB.prepare('SELECT id, name, color FROM teams WHERE game_id = ? ORDER BY rowid').bind(game.id),
     env.DB.prepare('SELECT id, title, difficulty, points, hint, image_key, thumb_key FROM photos WHERE game_id = ? ORDER BY sort, rowid').bind(game.id),
     env.DB.prepare(`SELECT f.id, f.photo_id, f.team_id, f.player_id, f.status, f.lat, f.lng, f.accuracy_m, f.distance_m, f.proof_key,
@@ -399,7 +414,11 @@ async function gameState(env, game) {
                     WHERE f.game_id = ? AND f.status != 'replaced' ORDER BY f.created_at, f.rowid`).bind(game.id),
     env.DB.prepare('SELECT id, team_id, name, adult FROM players WHERE game_id = ? AND kicked_at IS NULL ORDER BY created_at').bind(game.id),
     env.DB.prepare('SELECT id, team_id, text, created_at AS at FROM messages WHERE game_id = ? ORDER BY created_at DESC LIMIT 100').bind(game.id),
+    env.DB.prepare('SELECT find_id, COUNT(*) AS n FROM votes WHERE game_id = ? GROUP BY find_id').bind(game.id),
   ]);
+  // Snap Judgment: after the results, each vote for a team's picture is a point for that team.
+  const votes = Object.fromEntries(voteRows.results.map((v) => [v.find_id, v.n]));
+  for (const f of finds.results) f.votes = votes[f.id] || 0;
   const pts = Object.fromEntries(photos.results.map((p) => [p.id, p.points]));
   const diff = Object.fromEntries(photos.results.map((p) => [p.id, p.difficulty]));
   const scored = teams.results.map((t) => {
@@ -418,7 +437,8 @@ async function gameState(env, game) {
       // Same, but without finds the judge added by hand (those are always a yes, so players mustn't see them early).
       sent: new Set(all.filter((f) => f.player_id).map((f) => f.photo_id)).size,
       // Hidden until the reveal.
-      score: mine.reduce((s, f) => s + (pts[f.photo_id] || 0), 0),
+      score: mine.reduce((s, f) => s + (pts[f.photo_id] || 0) + f.votes, 0),
+      votes: mine.reduce((s, f) => s + f.votes, 0),
       found: mine.length,
       by_diff: [1, 2, 3].map((d) => mine.filter((f) => diff[f.photo_id] === d).length), // [easy, medium, hard]
       reached_at: mine.length ? Math.max(...mine.map((f) => f.created_at)) : 0, // tie-break: who got there first
@@ -427,7 +447,7 @@ async function gameState(env, game) {
   scored.sort((a, b) => b.score - a.score || a.reached_at - b.reached_at);
   const data = {
     game: {
-      id: game.id, code: game.join_code || null, name: game.name, status: effectiveStatus(game), boundary: game.boundary_geojson ? JSON.parse(game.boundary_geojson) : null,
+      id: game.id, code: game.join_code || null, kind: game.kind || 'spot', name: game.name, status: effectiveStatus(game), boundary: game.boundary_geojson ? JSON.parse(game.boundary_geojson) : null,
       started_at: game.started_at, ends_at: game.ends_at, revealed: !!game.revealed_at, tutorial_at: game.tutorial_at || null,
       // A spot everyone sees on the map (where the TV and dinner are).
       home: game.home_lat != null ? { lat: game.home_lat, lng: game.home_lng, label: game.home_label || 'Home base' } : null,
@@ -461,8 +481,9 @@ function playerView(s, me, mates) {
   }
   const teams = s.teams.map((t) => {
     const base = { id: t.id, name: t.name, color: t.color, members: t.members, players: t.players, roster: t.roster, submitted: revealed ? t.submitted : t.sent };
-    return revealed ? { ...base, score: t.score, found: t.found, by_diff: t.by_diff } : base;
+    return revealed ? { ...base, score: t.score, found: t.found, by_diff: t.by_diff, votes: t.votes } : base;
   });
+  const gallery = revealed && s.game.kind === 'snap'; // after the results, everyone sees every picture and votes
   if (!revealed) teams.sort((a, b) => b.submitted - a.submitted);
   // Before the reveal, hand-added finds (no player) stay hidden: they'd give away a yes.
   const visible = revealed ? s.finds : s.finds.filter((f) => f.player_id);
@@ -475,7 +496,8 @@ function playerView(s, me, mates) {
         // Other teams' spots would give away photo locations.
         lat: mine ? f.lat : null, lng: mine ? f.lng : null, by_me: f.player_id === me.id,
         // Your own team's picture, so you can compare it with the photo you were hunting.
-        proof: mine && f.proof_key ? `/img/${f.proof_key}` : null,
+        proof: (mine || gallery) && f.proof_key ? `/img/${f.proof_key}` : null,
+        ...(gallery ? { votes: f.votes } : {}),
         ...(revealed ? { counted: COUNTS.has(f.status) } : {}),
       };
     });
@@ -631,6 +653,22 @@ async function player(request, env, url) {
     return json({ ...playerView(s, me, mates), v, me: { id: me.id, name: me.name, team_id: hidden || !me.team_id ? null : me.team_id }, now: now() });
   }
 
+  // Snap Judgment: after the results, each player gives one vote to another team's picture (they can move it).
+  if (path === '/api/vote' && method === 'POST') {
+    const me = await playerFromToken(env, request);
+    if (!me) return json({ error: 'not_joined' }, 401);
+    const game = await gameById(env, me.game_id);
+    if (!game || game.kind !== 'snap' || !game.revealed_at) return json({ error: 'Voting opens when the results are in.' }, 400);
+    const { find_id } = await request.json().catch(() => ({}));
+    const f = await env.DB.prepare("SELECT team_id FROM finds WHERE id = ? AND game_id = ? AND status != 'replaced'").bind(find_id, game.id).first();
+    if (!f) return json({ error: 'That picture is gone.' }, 404);
+    if (f.team_id === me.team_id) return json({ error: 'Vote for another team\'s picture.' }, 400);
+    await env.DB.prepare('INSERT INTO votes (game_id, player_id, find_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (game_id, player_id) DO UPDATE SET find_id = excluded.find_id, created_at = excluded.created_at')
+      .bind(game.id, me.id, find_id, now()).run();
+    await bump(env, game.id);
+    return json({ ok: true });
+  }
+
   if (path === '/api/checkin' && method === 'POST') {
     const me = await playerFromToken(env, request);
     if (!me) return json({ error: 'not_joined' }, 401);
@@ -639,10 +677,12 @@ async function player(request, env, url) {
     const lat = Number(form.get('lat')), lng = Number(form.get('lng'));
     const acc = Number(form.get('acc')) || null;
     const replace = form.get('replace') === '1';
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return json({ error: "We couldn't get your location. Please try again." }, 400);
 
     const game = await gameById(env, me.game_id);
     if (!game) return json({ error: 'not_joined' }, 401);
+    // Snap Judgment is judged by people, not by where you stood: a picture is all it needs.
+    const snap = game.kind === 'snap', located = Number.isFinite(lat) && Number.isFinite(lng) && !!form.get('lat');
+    if (!snap && !located) return json({ error: "We couldn't get your location. Please try again." }, 400);
     const status = effectiveStatus(game);
     if (status === 'setup' || status === 'starting') return json({ result: 'not_started' });
     // A check-in saved offline before the end still counts if it arrives within 30 minutes.
@@ -655,7 +695,8 @@ async function player(request, env, url) {
     if (!me.team_id) return json({ error: "You're not on a team yet. Ask the host." }, 400);
     const photo = await env.DB.prepare('SELECT * FROM photos WHERE id = ? AND game_id = ?').bind(photoId, game.id).first();
     if (!photo) return json({ error: 'That photo is no longer in the game.' }, 404);
-    if (photo.lat == null) return json({ error: 'This photo has no spot set yet. Tell the organizer.' }, 400);
+    if (!snap && photo.lat == null) return json({ error: 'This photo has no spot set yet. Tell the organizer.' }, 400);
+    if (snap && !(form.get('proof') instanceof File)) return json({ error: 'Take a picture to send.' }, 400);
 
     // One answer per team per photo. "Submit again" replaces it; only the newest answer counts.
     const prior = await env.DB.prepare("SELECT 1 FROM finds WHERE team_id = ? AND photo_id = ? AND status != 'replaced' LIMIT 1")
@@ -663,13 +704,13 @@ async function player(request, env, url) {
     if (prior && !replace) return json({ result: 'already' });
 
     // Marked yes/no here, but the player only hears "submitted" until the reveal.
-    const distance = Math.round(haversine(lat, lng, photo.lat, photo.lng));
+    const distance = snap ? null : Math.round(haversine(lat, lng, photo.lat, photo.lng));
     // On autopilot there's no judge, so a close call that arrives after the results still counts.
-    const gps = gpsVerdict(distance, photo.radius_m, acc);
+    const gps = snap ? 'auto' : gpsVerdict(distance, photo.radius_m, acc);
     const verdict = gps === 'pending' && game.autopilot && game.revealed_at ? 'approved' : gps;
 
     const proofKey = await putImage(env, form.get('proof'), 'proof');
-    const row = [id(), game.id, photo.id, me.team_id, me.id, lat, lng, acc, distance, proofKey, verdict, Math.min(takenAt, now())];
+    const row = [id(), game.id, photo.id, me.team_id, me.id, located ? lat : null, located ? lng : null, acc, distance, proofKey, verdict, Math.min(takenAt, now())];
     const insert = `INSERT INTO finds (id, game_id, photo_id, team_id, player_id, lat, lng, accuracy_m, distance_m, proof_key, status, created_at)`;
     if (replace) {
       // One transaction, so two "submit again" taps still leave exactly one answer. The newest picture
@@ -749,13 +790,13 @@ async function admin(request, env, url, who) {
   }
 
   if (path === '/game' && method === 'POST') {
-    const { name, copy } = await request.json().catch(() => ({}));
+    const { name, copy, kind, pack } = await request.json().catch(() => ({}));
     const g = { id: id(), name: String(name || 'Photo Hunt').slice(0, 60), code: newCode() };
     while (await env.DB.prepare('SELECT 1 FROM games WHERE join_code = ?').bind(g.code).first()) g.code = newCode();
     // The main password's games carry on from the last one. Other hosts start blank unless they ask for a copy.
     const prev = who.owner || copy ? await hostGame(env, request, url, who) : null;
     const stmts = [
-      env.DB.prepare('INSERT INTO games (id, name, status, join_code, autopilot, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(g.id, g.name, 'setup', g.code, prev ? (prev.autopilot ? 1 : 0) : who.owner ? 0 : 1, now()),
+      env.DB.prepare('INSERT INTO games (id, name, status, join_code, autopilot, kind, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(g.id, g.name, 'setup', g.code, prev ? (prev.autopilot ? 1 : 0) : who.owner ? 0 : 1, prev ? prev.kind : kind === 'snap' ? 'snap' : 'spot', now()),
       env.DB.prepare('INSERT INTO game_hosts (game_id, host_id, created_at) VALUES (?, ?, ?)').bind(g.id, who.hostId, now()),
     ];
     // Keep the previous game's teams (names and colors); otherwise use the defaults.
@@ -771,12 +812,16 @@ async function admin(request, env, url, who) {
       stmts.push(env.DB.prepare('UPDATE games SET boundary_geojson = ? WHERE id = ?').bind(JSON.stringify(DEFAULT_BOUNDARY), g.id));
     }
     await env.DB.batch(stmts);
+    if (!prev && kind === 'snap' && PACKS[pack]) await addPrompts(env, g.id, PACKS[pack].prompts);
     return json({ ok: true, id: g.id, code: g.code });
   }
 
+  // Snap Judgment: the list of prompts, and the ready-made packs.
+  if (path === '/packs' && method === 'GET') return json({ packs: Object.entries(PACKS).map(([id, p]) => ({ id, name: p.name, count: p.prompts.length })) });
+
   // This host's games, newest first, and who they're signed in as.
   if (path === '/games' && method === 'GET') {
-    const rows = (await env.DB.prepare(`SELECT g.id, g.join_code AS code, g.name, g.status, g.started_at, g.ends_at, g.created_at,
+    const rows = (await env.DB.prepare(`SELECT g.id, g.join_code AS code, g.name, g.kind, g.status, g.started_at, g.ends_at, g.created_at,
         (SELECT COUNT(*) FROM players p WHERE p.game_id = g.id AND p.kicked_at IS NULL) AS players,
         (SELECT COUNT(*) FROM photos ph WHERE ph.game_id = g.id) AS photos
       FROM games g ${who.owner ? '' : 'JOIN game_hosts h ON h.game_id = g.id AND h.host_id = ?'} ORDER BY g.created_at DESC LIMIT 100`).bind(...(who.owner ? [] : [who.hostId])).all()).results;
@@ -787,9 +832,22 @@ async function admin(request, env, url, who) {
   if (parts[0] === 'sets') return photoSets(request, env, parts, method, who, game);
   if (!game) return codeOf(request, url) ? json({ error: 'You can\'t run this game from this account.', not_host: true }, 403) : json({ game: null });
 
+  // Snap Judgment prompts: add one, or add a whole pack. They live with the photos, each with a drawn card as its picture.
+  if (parts[0] === 'prompts' && method === 'POST') {
+    if (game.kind !== 'snap') return json({ error: 'This game uses photos, not prompts.' }, 400);
+    const b = await request.json().catch(() => ({}));
+    const list = b.pack ? PACKS[b.pack]?.prompts : [[String(b.text || '').trim().slice(0, 120), [1, 2, 3].includes(+b.difficulty) ? +b.difficulty : 1]];
+    if (!list || !list[0][0]) return json({ error: 'Type what teams should photograph.' }, 400);
+    const have = (await env.DB.prepare('SELECT COUNT(*) AS n FROM photos WHERE game_id = ?').bind(game.id).first()).n;
+    if (have + list.length > 60) return json({ error: 'That is more than 60 prompts. Remove some first.' }, 400);
+    await addPrompts(env, game.id, list);
+    await bump(env, game.id);
+    return json({ ok: true, added: list.length });
+  }
+
   // Delete this game and everything in it. Pictures are left to the clean-up job, since photo sets may share them.
   if (path === '/game' && method === 'DELETE') {
-    await env.DB.batch(['finds', 'pings', 'players', 'messages', 'photos', 'teams', 'game_hosts'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE game_id = ?`).bind(game.id))
+    await env.DB.batch(['finds', 'pings', 'players', 'messages', 'photos', 'teams', 'game_hosts', 'votes'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE game_id = ?`).bind(game.id))
       .concat(env.DB.prepare('DELETE FROM games WHERE id = ?').bind(game.id)));
     stateCache.delete(game.id);
     return json({ ok: true });
@@ -907,6 +965,7 @@ async function admin(request, env, url, who) {
         env.DB.prepare('DELETE FROM pings WHERE game_id = ?').bind(game.id),
         env.DB.prepare('DELETE FROM players WHERE game_id = ?').bind(game.id),
         env.DB.prepare('DELETE FROM messages WHERE game_id = ?').bind(game.id),
+        env.DB.prepare('DELETE FROM votes WHERE game_id = ?').bind(game.id),
       ]);
       sets.push("status = 'setup'", 'started_at = NULL', 'ends_at = NULL', 'revealed_at = NULL', 'announce_text = NULL', 'announce_at = NULL', 'teams_at = NULL', 'teams_ready = 0');
     }

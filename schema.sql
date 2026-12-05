@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS games (
   boundary_geojson TEXT, join_code TEXT, started_at INTEGER, ends_at INTEGER,
   revealed_at INTEGER, version INTEGER NOT NULL DEFAULT 0, tutorial_at INTEGER,
   home_lat REAL, home_lng REAL, home_label TEXT, announce_text TEXT, announce_at INTEGER,
-  random_teams INTEGER NOT NULL DEFAULT 0, teams_at INTEGER, teams_ready INTEGER NOT NULL DEFAULT 0, tv_settings TEXT, tv_cmd TEXT, tv_cmd_at INTEGER, set_id TEXT, autopilot INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+  random_teams INTEGER NOT NULL DEFAULT 0, teams_at INTEGER, teams_ready INTEGER NOT NULL DEFAULT 0, tv_settings TEXT, tv_cmd TEXT, tv_cmd_at INTEGER, set_id TEXT, autopilot INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'spot', created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS teams (
   id TEXT PRIMARY KEY, game_id TEXT NOT NULL, name TEXT NOT NULL, color TEXT NOT NULL
@@ -74,3 +74,7 @@ CREATE TABLE IF NOT EXISTS game_hosts (
 );
 CREATE INDEX IF NOT EXISTS idx_game_hosts_host ON game_hosts(host_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_games_code ON games(join_code) WHERE join_code IS NOT NULL;
+CREATE TABLE IF NOT EXISTS votes (
+  game_id TEXT NOT NULL, player_id TEXT NOT NULL, find_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (game_id, player_id)
+);
+CREATE INDEX IF NOT EXISTS idx_votes_find ON votes(find_id);
