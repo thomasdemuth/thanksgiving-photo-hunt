@@ -1040,12 +1040,13 @@
 
     const waiting = finds.filter((f) => f.status === 'pending').length;
     const tutOn = game.tutorial_at && A.d.now - game.tutorial_at < 125000; // the demo runs about two minutes
-    if (changed('controls', game.status + '|' + game.ends_at + '|' + game.revealed_at + '|' + waiting + '|' + tutOn + '|' + game.random_teams + game.teams_ready)) {
+    if (changed('controls', game.status + '|' + game.ends_at + '|' + game.revealed_at + '|' + waiting + '|' + tutOn + '|' + game.random_teams + game.teams_ready + '|' + game.autopilot)) {
       $('#controls').innerHTML = game.status === 'setup' ? `
         <h2>Ready to start?</h2>
         <p class="muted" id="joinedLine"></p>
         ${game.random_teams && !game.teams_ready ? '<p>Shuffle and reveal the teams before you start.</p>' : ''}
-        <div><label for="mins">Game length in minutes (optional)</label><input id="mins" type="number" min="5" placeholder="No timer"></div>
+        <div><label for="mins">Game length in minutes${game.autopilot ? '' : ' (optional)'}</label><input id="mins" type="number" min="5" placeholder="${game.autopilot ? '60' : 'No timer'}"></div>
+        <label class="rt-toggle"><input type="checkbox" id="autoOn" ${game.autopilot ? 'checked' : ''}><span><b>Autopilot</b><br><span class="small muted">When time is up, close calls count and every phone shows the results. Nobody has to judge, so you can play too.</span></span></label>
         <button class="btn-ok btn-big" id="startBtn">▶ Start the game</button>`
         : game.status === 'starting' ? `
         <h2>Starting…</h2>
@@ -1070,6 +1071,7 @@
         try { await api('/game', 'PATCH', body()); await refresh(); } finally { btn.disabled = false; }
         after ? after() : render();
       });
+      if ($('#autoOn')) $('#autoOn').onchange = async (e) => { await api('/game', 'PATCH', { autopilot: e.target.checked }); await refresh(); };
       act($('#startBtn'), () => ({ action: 'start', minutes: Number($('#mins').value) || null }), 'Start the game? Everyone gets a 10-second countdown, then the hunt opens and teams are locked.');
       act($('#endBtn'), () => ({ action: 'end' }), 'End the game for everyone? Results stay hidden until you press Reveal.');
       act($('#reopenBtn'), () => ({ action: 'reopen' }), 'Reopen the game? Results will be hidden again.');

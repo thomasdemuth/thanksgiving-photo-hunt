@@ -6,7 +6,8 @@
     "dev": "wrangler dev --ip 0.0.0.0",
     "deploy": "wrangler deploy",
     "db:local": "wrangler d1 execute photo-hunt-db --local --file=schema.sql",
-    "db:remote": "wrangler d1 execute photo-hunt-db --remote --file=schema.sql"
+    "db:remote": "wrangler d1 execute photo-hunt-db --remote --file=schema.sql",
+    "test": "sh scripts/test-all.sh"
   },
   "keywords": [],
   "author": "",

@@ -23,6 +23,7 @@ async function smallestTeam(env, gameId) {
 const DEFAULT_BOUNDARY = [[40.721882,-74.005355],[40.723845,-74.008033],[40.724026,-74.008445],[40.724495,-74.008916],[40.724597,-74.00921],[40.724722,-74.009309],[40.726,-74.0091],[40.7296,-74.0084],[40.732877,-74.007514],[40.734146,-73.999182],[40.729621,-74.002232],[40.72212,-74.005379]];
 const STATE_TTL_MS = 60000; // safety net only: the cache is keyed on the game's version
 const PING_EVERY_MS = 12000;
+const AUTOPILOT_MINUTES = 60; // an autopilot game needs an end time; this is the default
 const COUNTDOWN_MS = 10000; // "Get ready… 10, 9, 8…" on every phone and the TV before the hunt opens // how often a phone's location is saved (teammates and the TV see it)
 
 // Per-isolate cache of the shared game state, so a burst of polls costs one set of reads.
@@ -305,7 +306,19 @@ async function putImage(env, file, prefix) {
 async function currentGame(env) {
   return env.DB.prepare('SELECT * FROM games ORDER BY created_at DESC LIMIT 1').first();
 }
-const gameById = (env, gameId) => env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).first();
+const gameById = async (env, gameId) => settle(env, await env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).first());
+// Autopilot: once the game is over, close calls count and the results are revealed, with nobody pressing anything.
+// Runs the first time anyone looks at the game after it ends.
+async function settle(env, game) {
+  if (!game || !game.autopilot || game.revealed_at || effectiveStatus(game) !== 'ended') return game;
+  const at = now();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE finds SET status = 'approved', judged_at = ? WHERE game_id = ? AND status = 'pending'").bind(at, game.id),
+    env.DB.prepare("UPDATE games SET status = 'ended', revealed_at = ?, version = version + 1 WHERE id = ? AND revealed_at IS NULL").bind(at, game.id),
+  ]);
+  stateCache.delete(game.id);
+  return env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(game.id).first();
+}
 // Join codes: four letters, no vowels (so no words) and no look-alikes.
 const CODE_CHARS = 'BCDFGHJKMNPQRSTVWXZ';
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
@@ -314,19 +327,19 @@ const codeOf = (request, url) => cleanCode(request.headers.get('x-game') || url.
 // The game a visitor means: by its join code. Without a code, the newest game, but only in the one-game setup.
 async function gameByCode(env, request, url) {
   const code = codeOf(request, url);
-  if (code) return env.DB.prepare('SELECT * FROM games WHERE join_code = ?').bind(code).first();
-  return env.ADMIN_PASSWORD ? currentGame(env) : null;
+  if (code) return settle(env, await env.DB.prepare('SELECT * FROM games WHERE join_code = ?').bind(code).first());
+  return env.ADMIN_PASSWORD ? settle(env, await currentGame(env)) : null;
 }
 // The game a host is working on: the one named by code if they may run it, else their newest.
 async function hostGame(env, request, url, who) {
   const code = codeOf(request, url);
   if (code) {
     const game = await env.DB.prepare('SELECT * FROM games WHERE join_code = ?').bind(code).first();
-    if (!game || who.owner) return game;
+    if (!game || who.owner) return settle(env, game);
     const ok = await env.DB.prepare('SELECT 1 FROM game_hosts WHERE game_id = ? AND host_id = ?').bind(game.id, who.hostId).first();
-    return ok ? game : null;
+    return ok ? settle(env, game) : null;
   }
-  if (who.owner) return currentGame(env);
+  if (who.owner) return settle(env, await currentGame(env));
   return env.DB.prepare('SELECT g.* FROM games g JOIN game_hosts h ON h.game_id = g.id WHERE h.host_id = ? ORDER BY g.created_at DESC LIMIT 1').bind(who.hostId).first();
 }
 
@@ -421,6 +434,7 @@ async function gameState(env, game) {
       // The host's latest message to every phone and the TV.
       announce: game.announce_at ? { text: game.announce_text, at: game.announce_at } : null,
       random_teams: !!game.random_teams, teams_at: game.teams_at || null, teams_ready: !!game.teams_ready,
+      autopilot: !!game.autopilot,
     },
     teams: scored,
     photos: photos.results.map((p) => ({
@@ -589,7 +603,7 @@ async function player(request, env, url) {
       env.DB.prepare('SELECT * FROM players WHERE token = ?').bind(token),
       env.DB.prepare('SELECT * FROM games WHERE id = (SELECT game_id FROM players WHERE token = ?)').bind(token),
     ]);
-    const me = meR.results[0], game = gameR.results[0];
+    const me = meR.results[0], game = await settle(env, gameR.results[0]);
     // Players from an older game, or removed by the host, go back to the join screen.
     if (me?.kicked_at && game?.id === me.game_id) return json({ error: 'not_joined', kicked: true }, 401);
     if (!me || !game || game.id !== me.game_id) return json({ error: 'not_joined' }, 401);
@@ -650,7 +664,9 @@ async function player(request, env, url) {
 
     // Marked yes/no here, but the player only hears "submitted" until the reveal.
     const distance = Math.round(haversine(lat, lng, photo.lat, photo.lng));
-    const verdict = gpsVerdict(distance, photo.radius_m, acc);
+    // On autopilot there's no judge, so a close call that arrives after the results still counts.
+    const gps = gpsVerdict(distance, photo.radius_m, acc);
+    const verdict = gps === 'pending' && game.autopilot && game.revealed_at ? 'approved' : gps;
 
     const proofKey = await putImage(env, form.get('proof'), 'proof');
     const row = [id(), game.id, photo.id, me.team_id, me.id, lat, lng, acc, distance, proofKey, verdict, Math.min(takenAt, now())];
@@ -739,7 +755,7 @@ async function admin(request, env, url, who) {
     // The main password's games carry on from the last one. Other hosts start blank unless they ask for a copy.
     const prev = who.owner || copy ? await hostGame(env, request, url, who) : null;
     const stmts = [
-      env.DB.prepare('INSERT INTO games (id, name, status, join_code, created_at) VALUES (?, ?, ?, ?, ?)').bind(g.id, g.name, 'setup', g.code, now()),
+      env.DB.prepare('INSERT INTO games (id, name, status, join_code, autopilot, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(g.id, g.name, 'setup', g.code, prev ? (prev.autopilot ? 1 : 0) : who.owner ? 0 : 1, now()),
       env.DB.prepare('INSERT INTO game_hosts (game_id, host_id, created_at) VALUES (?, ?, ?)').bind(g.id, who.hostId, now()),
     ];
     // Keep the previous game's teams (names and colors); otherwise use the defaults.
@@ -798,6 +814,7 @@ async function admin(request, env, url, who) {
     const b = await request.json();
     const sets = [], vals = [];
     if (b.name !== undefined) { sets.push('name = ?'); vals.push(String(b.name).slice(0, 60)); }
+    if (b.autopilot !== undefined) { sets.push('autopilot = ?'); vals.push(b.autopilot ? 1 : 0); }
     if (b.boundary !== undefined) { sets.push('boundary_geojson = ?'); vals.push(b.boundary ? JSON.stringify(b.boundary === 'default' ? DEFAULT_BOUNDARY : b.boundary) : null); }
     if (b.home !== undefined) {
       const h = b.home, ok = h && Number.isFinite(+h.lat) && Number.isFinite(+h.lng);
@@ -863,7 +880,7 @@ async function admin(request, env, url, who) {
       if (['live', 'starting'].includes(effectiveStatus(game))) return json({ error: 'The game is already live.' }, 400);
       // The hunt opens after the countdown; the timer (if any) runs from then.
       const opens = now() + (b.countdown === 0 ? 0 : COUNTDOWN_MS); // countdown: 0 is for test scripts
-      sets.push("status = 'live'", 'started_at = ?', 'ends_at = ?', 'revealed_at = NULL'); vals.push(opens, b.minutes ? opens + b.minutes * 60000 : null);
+      sets.push("status = 'live'", 'started_at = ?', 'ends_at = ?', 'revealed_at = NULL'); vals.push(opens, b.minutes ? opens + b.minutes * 60000 : game.autopilot ? opens + AUTOPILOT_MINUTES * 60000 : null);
     }
     if (b.action === 'end') { sets.push("status = 'ended'", 'ends_at = ?'); vals.push(Math.min(now(), game.ends_at || Infinity)); }
     if (b.action === 'reopen') { sets.push("status = 'live'", 'ends_at = NULL', 'revealed_at = NULL'); }
