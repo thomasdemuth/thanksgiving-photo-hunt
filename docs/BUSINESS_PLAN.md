@@ -1,6 +1,10 @@
 # Business and build plan
 
-Working name: **Gallivant** (not final; see section 3). Version 2, 5 December 2026, rewritten after your first round of answers. What changed from version 1: the product is now positioned as **outdoor party games** instead of scavenger hunt software, there is a lineup of five games with ready-made and make-your-own versions of each, the pricing has four ways to earn instead of one, and building is tied to a go or no-go checkpoint with numbers.
+Name: **Skedaddle** (chosen 5 December 2026).
+
+**Decided so far.** Name: Skedaddle, on `skedaddle.games` with `playskedaddle.com`. Positioning: party games for outside, five games in one pack. Customers: consumers only for now (friends, families, parties); the Event and Operator prices in section 8 and their rows in the section 14 test are parked until the consumer side has been tested. Where sections below still say Gallivant or describe events and operators, read them with that in mind.
+
+**What it costs.** To build: nothing beyond the Claude subscription already in use, since the building is done in these sessions. To run: about $5 a month for Cloudflare and about $30 a year for the domains, until there are thousands of games a month. Each game costs under 5 cents, so the price is set by what people will pay, not by cost. Version 2, 5 December 2026, rewritten after your first round of answers. What changed from version 1: the product is now positioned as **outdoor party games** instead of scavenger hunt software, there is a lineup of five games with ready-made and make-your-own versions of each, the pricing has four ways to earn instead of one, and building is tied to a go or no-go checkpoint with numbers.
 
 Contents: 1 Summary · 2 What we have today · 3 Name · 4 Logo and brand · 5 Positioning and customers · 6 Competition · 7 The games · 8 Pricing and how it makes money · 9 Product roadmap (what gets coded) · 10 Website · 11 Marketing · 12 Automation · 13 Legal, privacy, safety · 14 Money and the go/no-go test · 15 Open questions · 16 Calendar · 17 Sources
 
