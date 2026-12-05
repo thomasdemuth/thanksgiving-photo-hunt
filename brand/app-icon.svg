@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="SameSpot app icon">
+  <rect width="512" height="512" fill="#e8590c"/>
+  <g fill="none" stroke="#fff" stroke-width="36" stroke-linecap="square">
+    <path d="M136 208v-72h72"/><path d="M304 136h72v72"/><path d="M376 304v72h-72"/><path d="M208 376h-72v-72"/>
+  </g>
+  <circle cx="256" cy="256" r="46" fill="#fff"/>
+</svg>
