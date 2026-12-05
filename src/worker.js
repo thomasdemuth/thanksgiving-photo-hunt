@@ -317,9 +317,10 @@ async function putImage(env, file, prefix) {
   return key;
 }
 
-// The newest game. Only used where there's a main password (the original one-game setup, and the tests).
+// The main password's newest game (not one made by another host). Only used where there's a main
+// password: the original one-game setup, and the tests.
 async function currentGame(env) {
-  return env.DB.prepare('SELECT * FROM games ORDER BY created_at DESC LIMIT 1').first();
+  return env.DB.prepare("SELECT * FROM games g WHERE NOT EXISTS (SELECT 1 FROM game_hosts h WHERE h.game_id = g.id AND h.host_id != 'owner') ORDER BY g.created_at DESC LIMIT 1").first();
 }
 const gameById = async (env, gameId) => settle(env, await env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).first());
 // Autopilot: once the game is over, close calls count and the results are revealed, with nobody pressing anything.
