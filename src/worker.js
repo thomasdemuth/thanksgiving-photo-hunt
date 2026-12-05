@@ -406,7 +406,7 @@ async function gameState(env, game) {
   const ver = [game.version || 0, effectiveStatus(game), game.ends_at, game.revealed_at, game.started_at].join('|');
   const hit = stateCache.get(game.id);
   if (hit && hit.ver === ver && now() - hit.at < STATE_TTL_MS) return hit.data;
-  const [teams, photos, finds, players, msgs, voteRows] = await env.DB.batch([
+  const [teams, photos, finds, players, msgs, voteRows, starRows] = await env.DB.batch([
     env.DB.prepare('SELECT id, name, color FROM teams WHERE game_id = ? ORDER BY rowid').bind(game.id),
     env.DB.prepare('SELECT id, title, difficulty, points, hint, image_key, thumb_key FROM photos WHERE game_id = ? ORDER BY sort, rowid').bind(game.id),
     env.DB.prepare(`SELECT f.id, f.photo_id, f.team_id, f.player_id, f.status, f.lat, f.lng, f.accuracy_m, f.distance_m, f.proof_key,
@@ -416,6 +416,7 @@ async function gameState(env, game) {
     env.DB.prepare('SELECT id, team_id, name, adult FROM players WHERE game_id = ? AND kicked_at IS NULL ORDER BY created_at').bind(game.id),
     env.DB.prepare('SELECT id, team_id, text, created_at AS at FROM messages WHERE game_id = ? ORDER BY created_at DESC LIMIT 100').bind(game.id),
     env.DB.prepare('SELECT find_id, COUNT(*) AS n FROM votes WHERE game_id = ? GROUP BY find_id').bind(game.id),
+    env.DB.prepare('SELECT team_id, photo_id FROM stars WHERE game_id = ?').bind(game.id),
   ]);
   // Snap Judgment: after the results, each vote for a team's picture is a point for that team.
   const votes = Object.fromEntries(voteRows.results.map((v) => [v.find_id, v.n]));
@@ -466,6 +467,7 @@ async function gameState(env, game) {
     players: players.results,
     // The host's messages to single teams, newest first. Each phone only gets its own team's.
     messages: msgs.results,
+    stars: starRows.results,
   };
   stateCache.set(game.id, { at: now(), ver, data });
   return data;
@@ -505,7 +507,9 @@ function playerView(s, me, mates) {
   // Newest arrivals (by insert order, so late offline photos still pop up).
   const events = [...visible].sort((a, b) => a.seq - b.seq).slice(-40).map((f) => ({ id: f.id, team_id: f.team_id, at: f.created_at }));
   const messages = s.messages.filter((m) => m.team_id === me.team_id).slice(0, 10);
-  return { game: s.game, teams, photos: s.photos, finds, mates, events, messages };
+  // The team's shortlist of photos they think they know.
+  const stars = s.stars.filter((x) => x.team_id === me.team_id).map((x) => x.photo_id);
+  return { game: s.game, teams, photos: s.photos, finds, mates, events, messages, stars };
 }
 
 async function playerFromToken(env, request) {
@@ -667,6 +671,23 @@ async function player(request, env, url) {
     await env.DB.prepare('INSERT INTO votes (game_id, player_id, find_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (game_id, player_id) DO UPDATE SET find_id = excluded.find_id, created_at = excluded.created_at')
       .bind(game.id, me.id, find_id, now()).run();
     await bump(env, game.id);
+    return json({ ok: true });
+  }
+
+  // Star or un-star a photo for the whole team.
+  if (path === '/api/star' && method === 'POST') {
+    const me = await playerFromToken(env, request);
+    if (!me) return json({ error: 'not_joined' }, 401);
+    if (!me.team_id) return json({ error: 'Pick a team first.' }, 400);
+    const { photo_id, on } = await request.json().catch(() => ({}));
+    if (on) {
+      const ph = await env.DB.prepare('SELECT id FROM photos WHERE id = ? AND game_id = ?').bind(photo_id, me.game_id).first();
+      if (!ph) return json({ error: 'That photo is gone.' }, 404);
+      await env.DB.prepare('INSERT OR IGNORE INTO stars (game_id, team_id, photo_id, player_id, created_at) VALUES (?, ?, ?, ?, ?)').bind(me.game_id, me.team_id, photo_id, me.id, now()).run();
+    } else {
+      await env.DB.prepare('DELETE FROM stars WHERE game_id = ? AND team_id = ? AND photo_id = ?').bind(me.game_id, me.team_id, photo_id).run();
+    }
+    await bump(env, me.game_id);
     return json({ ok: true });
   }
 
@@ -848,7 +869,7 @@ async function admin(request, env, url, who) {
 
   // Delete this game and everything in it. Pictures are left to the clean-up job, since photo sets may share them.
   if (path === '/game' && method === 'DELETE') {
-    await env.DB.batch(['finds', 'pings', 'players', 'messages', 'photos', 'teams', 'game_hosts', 'votes'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE game_id = ?`).bind(game.id))
+    await env.DB.batch(['finds', 'pings', 'players', 'messages', 'photos', 'teams', 'game_hosts', 'votes', 'stars'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE game_id = ?`).bind(game.id))
       .concat(env.DB.prepare('DELETE FROM games WHERE id = ?').bind(game.id)));
     stateCache.delete(game.id);
     return json({ ok: true });
@@ -967,6 +988,7 @@ async function admin(request, env, url, who) {
         env.DB.prepare('DELETE FROM players WHERE game_id = ?').bind(game.id),
         env.DB.prepare('DELETE FROM messages WHERE game_id = ?').bind(game.id),
         env.DB.prepare('DELETE FROM votes WHERE game_id = ?').bind(game.id),
+        env.DB.prepare('DELETE FROM stars WHERE game_id = ?').bind(game.id),
       ]);
       sets.push("status = 'setup'", 'started_at = NULL', 'ends_at = NULL', 'revealed_at = NULL', 'announce_text = NULL', 'announce_at = NULL', 'teams_at = NULL', 'teams_ready = 0');
     }

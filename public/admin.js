@@ -410,6 +410,7 @@
         <section class="card stack sec"${game.kind === 'snap' ? ' hidden' : ''}>
           <h2>Photos <span class="count">${photos.length}</span></h2>
           <p class="small muted">${counts[0]} easy · ${counts[1]} medium · ${counts[2]} hard</p>
+          ${photos.length > 30 ? `<div class="note"><b>${photos.length} is a lot to look through on a phone.</b> 12 to 25 photos is plenty for an hour. With more, teams spend the game scrolling instead of hunting.</div>` : photos.length < 12 ? '<p class="small muted">12 to 25 photos works best for an hour.</p>' : ''}
           <div class="drop" id="drop">
             <label class="btn btn-primary btn-big">Add photos<input type="file" id="files" accept="image/*,.heic,.heif,.HEIC,.HEIF" multiple class="hidden"></label>
             <p class="small muted">Or drag them here. Photos with a saved location are pinned automatically.</p>

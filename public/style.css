@@ -148,6 +148,20 @@ main.with-tabs { padding-bottom: calc(60px + var(--sp-5) + env(safe-area-inset-b
 body.big .chips button { flex-grow: 0; } /* when they wrap, keep natural widths */
 .list-tools { display: flex; align-items: center; margin: var(--sp-3) 0; }
 .list-tools select { width: auto; min-height: 40px; padding: 0 var(--sp-2); }
+.list-tools { gap: var(--sp-2); flex-wrap: wrap; }
+.list-tools .btn-small { min-height: 40px; }
+.jump { margin-left: auto; } .jump input { width: 6.5em; min-height: 40px; padding: 0 var(--sp-2); }
+.grid.dense { grid-template-columns: repeat(4, 1fr); gap: var(--sp-1); }
+.grid.dense .tile .meta, .grid.dense .tile .pill, .grid.dense .tile.sent-pic .inset { display: none; }
+.grid.dense .tile .num { top: 2px; left: 2px; padding: 0 4px; }
+.grid.dense .tile .stamp { font-size: 0; } .grid.dense .tile .stamp .check { width: 28px; height: 28px; font-size: var(--fs-body); }
+.tile .star { position: absolute; top: var(--sp-2); right: var(--sp-2); background: var(--yellow); color: var(--ink); font-size: var(--fs-small); line-height: 1.3; padding: 2px var(--sp-2); border-radius: var(--r-sm); }
+.grid.dense .tile .star { top: 2px; right: 2px; padding: 0 4px; }
+.star-btn.on { background: var(--yellow); }
+details.dsec { margin-bottom: var(--sp-3); }
+details.dsec summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; font-weight: 700; cursor: pointer; border-bottom: 2px solid var(--ink); margin-bottom: var(--sp-3); }
+details.dsec summary .count { margin-left: auto; font-weight: 400; color: var(--muted); }
+
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: .7em; }
 body.player .grid { gap: var(--sp-3); }
 .tile { position: relative; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--white); display: block; text-align: left; min-height: 0; font-weight: 400; }
@@ -610,3 +624,5 @@ body.big .ta > * { zoom: .75; }
 .gal img { width: 100%; border-radius: var(--radius); }
 .gal figcaption { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; }
 .gal button { width: 100%; }
+
+body.snap [data-view="map"] { display: none; }
