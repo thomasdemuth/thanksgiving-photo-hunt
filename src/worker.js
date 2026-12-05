@@ -60,7 +60,7 @@ export default {
       }
       if (url.pathname.startsWith('/api/')) return await player(request, env, url);
       // samespot.app/KQRT is a game's join page; /KQRT/tv, /KQRT/host and /KQRT/map are its other screens.
-      const m = url.pathname.match(/^\/([A-Za-z]{4})(?:\/(tv|host|map))?\/?$/);
+      const m = url.pathname.match(/^\/([bcdfghjkmnpqrstvwxz]{4})(?:\/(tv|host|map))?\/?$/i);
       if (m && env.ASSETS) {
         const page = { tv: '/tv', host: '/admin', map: '/area' }[m[2]] || '/';
         return env.ASSETS.fetch(new Request(new URL(page, url.origin), request));
@@ -692,7 +692,10 @@ async function admin(request, env, url, who) {
   // Sign this browser out.
   if (path === '/logout' && method === 'POST') {
     const th = await sha256(request.headers.get('x-admin') || '');
-    await env.DB.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').bind(th).run();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').bind(th),
+      env.DB.prepare('DELETE FROM host_sessions WHERE token_hash = ?').bind(th),
+    ]);
     sessionCache.delete(th);
     return json({ ok: true });
   }

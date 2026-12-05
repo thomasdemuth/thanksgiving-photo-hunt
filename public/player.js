@@ -31,10 +31,14 @@
   const diffTag = (d) => `<span class="diff"><span class="bullet d${d}">${'EMH'[d - 1]}</span>${DIFF[d]}</span>`;
   const ptsText = (n) => `${n} pt${n === 1 ? '' : 's'}`;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const CODE = ((location.pathname.match(/^\/([bcdfghjkmnpqrstvwxz]{4})(?:\/|$)/i) || [])[1] || '').toUpperCase(); // this game's join code, from the address
+  const HOME = CODE ? '/' + CODE : '';
+  // Each game keeps its own sign-in and unsent photos on this phone; the display options are shared.
+  const nk = (k) => (CODE && (k === 'token' || k === 'queue') ? CODE + ':' + k : k);
   const store = {
-    get: (k, d = null) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-    set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, // false = storage full
-    del: (k) => localStorage.removeItem(k),
+    get: (k, d = null) => { try { return JSON.parse(localStorage.getItem(nk(k))) ?? d; } catch { return d; } },
+    set: (k, v) => { try { localStorage.setItem(nk(k), JSON.stringify(v)); return true; } catch { return false; } }, // false = storage full
+    del: (k) => localStorage.removeItem(nk(k)),
   };
 
   const S = {
@@ -53,7 +57,7 @@
     try {
       const res = await fetch(path, {
         method: body === undefined ? 'GET' : 'POST',
-        headers: { ...(body instanceof FormData ? {} : { 'content-type': 'application/json' }), ...(S.token ? { 'x-player': S.token } : {}) },
+        headers: { ...(body instanceof FormData ? {} : { 'content-type': 'application/json' }), ...(S.token ? { 'x-player': S.token } : {}), ...(CODE ? { 'x-game': CODE } : {}) },
         body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
         signal: ctrl.signal,
       });
@@ -267,7 +271,12 @@
       return;
     }
     if (!info.game) {
-      app.innerHTML = `<div class="screen stack">${hero('Photo Hunt', 'No game is set up yet. Check back soon!', true)}<button class="btn-big" onclick="location.reload()">Refresh</button></div>`;
+      // No game at this address: ask for a code, or offer to start one.
+      app.innerHTML = `<div class="screen stack">${hero('Join a game', CODE ? `There's no game with the code ${esc(CODE)}. Check it and try again.` : 'Type the 4-letter code on the screen or from your host.', true)}
+        <form id="codeForm" class="stack"><input id="codeIn" class="code-in" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="4" placeholder="CODE" aria-label="Game code" required>
+        <button class="btn-primary btn-big">Join</button></form>
+        <a class="btn btn-big" href="/host">Start your own game</a></div>`;
+      $('#codeForm').onsubmit = (e) => { e.preventDefault(); const c = $('#codeIn').value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length === 4) location.href = '/' + c; };
       return;
     }
     // Explain why this phone is back on the join screen.
@@ -292,7 +301,7 @@
       const name = $('#name').value.trim();
       if (!name) return;
       // Typing "admin" (any case or spacing) opens the admin sign-in instead of joining.
-      if (/^(admin|administrator)$/.test(name.toLowerCase().replace(/[^a-z]/g, ''))) { location.href = '/admin'; return; }
+      if (/^(admin|administrator)$/.test(name.toLowerCase().replace(/[^a-z]/g, ''))) { location.href = CODE ? HOME + '/host' : '/admin'; return; }
       try {
         const { matches } = await api('/api/lookup', { name });
         if (matches.length) askIsThisYou(name, matches, info); else if (info.game.random_teams) finishJoin({ name }); else pickTeam(name, info);

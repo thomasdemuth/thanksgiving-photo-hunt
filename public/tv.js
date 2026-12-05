@@ -34,8 +34,10 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const T = { d: null, offset: 0, gameKey: null, pings: {}, lastPing: 0, seen: null, queue: [], showing: false, revealShownFor: null, map: null, L: null, markers: {}, trails: {}, sig: {} };
 
+  const CODE = ((location.pathname.match(/^\/([bcdfghjkmnpqrstvwxz]{4})(?:\/|$)/i) || [])[1] || '').toUpperCase(); // this game's join code, from the address
+  const JOIN_URL = location.origin + (CODE ? '/' + CODE : '/');
   async function api(path) {
-    const res = await fetch('/api/tv' + path);
+    const res = await fetch('/api/tv' + path + (CODE ? '&g=' + CODE : ''));
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return res.json();
   }
@@ -332,7 +334,7 @@
     if (g.status === 'starting') {
       html = `<div class="map-over cd-over"><div><p>Get ready!</p><div class="tv-cd tick" id="cdNum">${Math.max(1, Math.ceil((g.started_at - (Date.now() + T.offset)) / 1000))}</div><p>The hunt starts in…</p></div></div>`;
     } else if (g.status === 'setup') {
-      const url = location.origin + '/';
+      const url = JOIN_URL;
       const q = qrcode(0, 'M'); q.addData(url); q.make();
       html = `<div class="map-over"><div><h1>Join the hunt!</h1><p>Point your phone's camera at the code.</p>
         <div class="qr">${q.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div><p>${esc(url.replace(/^https?:\/\//, ''))}</p></div></div>`;
@@ -343,7 +345,7 @@
     // Small join code during the game for anyone who arrives late.
     const corner = g.status === 'live' && opt('joinCode');
     if (changed('corner', corner)) {
-      $('#cornerQr').innerHTML = corner ? (() => { const q = qrcode(0, 'M'); q.addData(location.origin + '/'); q.make(); return `<div class="corner-qr">${q.createSvgTag({ cellSize: 4, margin: 1, scalable: true })}<span>Late? Scan to join</span></div>`; })() : '';
+      $('#cornerQr').innerHTML = corner ? (() => { const q = qrcode(0, 'M'); q.addData(JOIN_URL); q.make(); return `<div class="corner-qr">${q.createSvgTag({ cellSize: 4, margin: 1, scalable: true })}<span>Late? Scan to join</span></div>`; })() : '';
     }
   }
 
@@ -529,7 +531,7 @@
     const sample = (names.length >= 3 ? names : [...names, 'Grandma', 'Mike', 'Ava', 'Leo'].filter((n, i, a) => a.indexOf(n) === i)).slice(0, 4);
     const me = sample[0];
     const ptsFor = (lvl) => d.photos.find((p) => p.difficulty === lvl)?.points ?? lvl;
-    const qr = (() => { const q = qrcode(0, 'M'); q.addData(location.origin + '/'); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); })();
+    const qr = (() => { const q = qrcode(0, 'M'); q.addData(JOIN_URL); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); })();
     const diffTag = (lvl) => `<span class="tp-diff d${lvl}">${'EMH'[lvl - 1]}</span>`;
 
     const el = document.createElement('div');

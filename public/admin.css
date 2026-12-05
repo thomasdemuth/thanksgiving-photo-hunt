@@ -334,3 +334,13 @@ body.admin .loc-key .k-spot { background: #1a73e8; }
 body.admin .lightbox .nopic { flex: 1; display: grid; place-items: center; color: #aaa; border: 1px dashed #555; border-radius: var(--r-sm); }
 body.admin .lb-btns button:disabled { opacity: .45; }
 body.admin img[data-big] { cursor: zoom-in; }
+
+/* My games (/host) */
+body.host-home { font-size: 17px; }
+.home-wrap { max-width: 520px; margin: 0 auto; padding: var(--sp-5) var(--sp-4) var(--sp-6); }
+.home-title { font-size: var(--fs-display); font-weight: var(--fw-display); margin: 0; }
+.home-wrap .btn-big { width: 100%; text-align: center; }
+.game-list { display: grid; gap: var(--sp-2); }
+.game-row { display: flex; align-items: center; gap: var(--sp-3); text-decoration: none; }
+.game-code { font-weight: 800; letter-spacing: .08em; background: var(--ink); color: var(--white); border-radius: var(--radius); padding: 6px 10px; }
+.a-back { font-size: var(--fs-small); color: var(--muted); text-decoration: none; display: block; }

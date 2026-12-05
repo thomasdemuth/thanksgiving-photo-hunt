@@ -25,19 +25,29 @@
   const TABS = { setup: 'Setup', map: 'Map', live: 'Live', results: 'Results' };
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const playerUrl = location.origin + '/';
-  const A = { pw: localStorage.getItem('adminPw'), tab: 'setup', d: null, placing: null, drawing: null, maps: {}, sel: null, filter: 'all' };
+  const CODE = ((location.pathname.match(/^\/([bcdfghjkmnpqrstvwxz]{4})(?:\/|$)/i) || [])[1] || '').toUpperCase(); // this game's join code, from the address
+  const HOME = CODE ? '/' + CODE : '';
+  const playerUrl = location.origin + (HOME || '/');
+  // Signed in as a host account (from /host), or with the main password where there is one.
+  const A = { pw: localStorage.getItem('hostToken') || localStorage.getItem('adminPw'), tab: 'setup', d: null, placing: null, drawing: null, maps: {}, sel: null, filter: 'all' };
 
   async function api(path, method = 'GET', body) {
     const res = await fetch('/api/admin' + path, {
       method,
-      headers: { 'x-admin': A.pw || '', ...(body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}) },
+      headers: { 'x-admin': A.pw || '', ...(CODE ? { 'x-game': CODE } : {}), ...(body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}) },
       body: body ? (body instanceof FormData ? body : JSON.stringify(body)) : undefined,
     });
-    if (res.status === 401) { localStorage.removeItem('adminPw'); A.pw = null; login('Wrong password.'); throw new Error('auth'); }
+    if (res.status === 401) { if (CODE) { location.href = '/host'; throw new Error('auth'); } localStorage.removeItem('adminPw'); A.pw = null; login('Wrong password.'); throw new Error('auth'); }
     const data = await res.json().catch(() => ({}));
+    if (res.status === 403 && data.not_host) { notHost(); throw new Error('auth'); }
     if (!res.ok) { alert(data.error || 'Something went wrong.'); throw new Error(data.error); }
     return data;
+  }
+
+  // This game belongs to another account.
+  function notHost() {
+    clearInterval(A.timer); clearInterval(A.clock);
+    $('#app').innerHTML = `<div class="login card stack"><h1>This isn't your game</h1><p>You're signed in, but this game was made from another account or another browser.</p><a class="btn btn-primary btn-big" href="/host">My games</a><a class="btn btn-big" href="${HOME}">Join this game as a player</a></div>`;
   }
 
   // ---------- login ----------
@@ -152,7 +162,7 @@
   async function boot() {
     $('#app').innerHTML = `
       <header class="a-top" id="aTop">
-        <div class="a-id"><div class="a-name" id="aName"></div><div class="a-state" id="status"></div></div>
+        <div class="a-id">${CODE ? '<a class="a-back" href="/host">‹ My games</a>' : ''}<div class="a-name" id="aName"></div><div class="a-state" id="status"></div></div>
         <div class="a-act" id="aAct"></div>
         <nav class="a-tabs" id="aTabs">${Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}"><span>${v}</span><span class="badge hidden" id="badge-${k}"></span></button>`).join('')}</nav>
       </header>
@@ -413,7 +423,7 @@
       </div>`;
 
     $('#gname').onchange = (e) => api('/game', 'PATCH', { name: e.target.value });
-    $('#fresh').onclick = async () => { if (!confirm('Clear all players, finds and scores and start a fresh game?')) return; await api('/game', 'POST', { name: game.name }); await refresh(); show('setup'); };
+    $('#fresh').onclick = async () => { if (!confirm('Clear all players, finds and scores and start a fresh game?')) return; const r = await api('/game', 'POST', { name: game.name, copy: true }); if (CODE && r.code) { location.href = `/${r.code}/host`; return; } await refresh(); show('setup'); };
     document.querySelectorAll('[data-tcolor]').forEach((i) => i.onchange = () => api('/teams/' + i.dataset.tcolor, 'PATCH', { color: i.value }).then(refresh));
     document.querySelectorAll('[data-tname]').forEach((i) => i.onchange = () => api('/teams/' + i.dataset.tname, 'PATCH', { name: i.value }).then(refresh));
     document.querySelectorAll('[data-tdel]').forEach((b) => b.onclick = async () => { await api('/teams/' + b.dataset.tdel, 'DELETE'); await refresh(); renderSetup(); });
@@ -775,8 +785,8 @@
       mk.on('dragend', async () => { const ll = mk.getLatLng(); await saveHome({ lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6), label: h.label }); });
     }
     $('#homeRow').innerHTML = h
-      ? `<div>Home base: <b>${esc(h.label)}</b> <span class="small muted">drag its pin to move it</span></div><div class="row"><button class="btn-small" id="homeName">Rename</button><button class="btn-small" id="homeDel">Remove</button><a class="btn btn-small" href="/area" target="_blank">Map for players</a></div>`
-      : `<div class="row"><button class="btn-small" id="homeSet">Set home base</button><a class="btn btn-small" href="/area" target="_blank">Map for players</a></div>`;
+      ? `<div>Home base: <b>${esc(h.label)}</b> <span class="small muted">drag its pin to move it</span></div><div class="row"><button class="btn-small" id="homeName">Rename</button><button class="btn-small" id="homeDel">Remove</button><a class="btn btn-small" href="${HOME ? HOME + '/map' : '/area'}" target="_blank">Map for players</a></div>`
+      : `<div class="row"><button class="btn-small" id="homeSet">Set home base</button><a class="btn btn-small" href="${HOME ? HOME + '/map' : '/area'}" target="_blank">Map for players</a></div>`;
     if ($('#homeSet')) $('#homeSet').onclick = () => { A.placing = null; A.drawing = null; A.placingHome = true; hint('Tap where home base is (where the TV and dinner are).', true); };
     if ($('#homeName')) $('#homeName').onclick = async () => { const label = prompt('What should players see on the map?', h.label); if (label?.trim()) await saveHome({ ...h, label: label.trim() }); };
     if ($('#homeDel')) $('#homeDel').onclick = async () => { if (confirm('Remove the home base pin from everyone\'s map?')) await saveHome(null); };
@@ -928,7 +938,7 @@
         <div class="lcol stack" id="lcolA"></div><div class="lcol stack" id="lcolB"></div>
         <div class="hidden">
           <section class="card sec" data-sec="ctl"><div class="stack" id="controls"></div>
-            <div class="join-box"><div class="qr">${qrSvg(playerUrl)}</div><div class="stack"><button class="btn-small" id="tvBtn">Big join code</button><a class="btn btn-small" href="/tv" target="_blank">Open TV view</a></div></div></section>
+            <div class="join-box"><div class="qr">${qrSvg(playerUrl)}</div><div class="stack"><button class="btn-small" id="tvBtn">Big join code</button><a class="btn btn-small" href="${HOME}/tv" target="_blank">Open TV view</a></div></div></section>
           <section class="card sec" data-sec="judge"><h2>Judge queue <span class="count" id="jCount">0</span></h2><div id="judge"></div><div id="farList"></div></section>
           <section class="card sec stack" data-sec="msg"><h2>Send a message</h2>
             <div class="field-row"><label for="annTo">To</label><select id="annTo" class="grow"></select></div>
@@ -1270,7 +1280,7 @@
       document.body.appendChild(o); $('#tvClose').onclick = () => o.remove();
     };
     $('#csvBtn').onclick = async () => {
-      const res = await fetch('/api/admin/export', { headers: { 'x-admin': A.pw } });
+      const res = await fetch('/api/admin/export', { headers: { 'x-admin': A.pw, ...(CODE ? { 'x-game': CODE } : {}) } });
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a'); a.href = url; a.download = 'photo-hunt-results.csv'; a.click();
     };
@@ -1278,5 +1288,5 @@
 
   const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
   if (invite) acceptInvite(invite);
-  else if (A.pw) boot().catch(() => {}); else login();
+  else if (A.pw) boot().catch(() => {}); else if (CODE) location.href = '/host'; else login();
 })();

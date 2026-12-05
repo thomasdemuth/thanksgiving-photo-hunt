@@ -4,7 +4,8 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
   const ATTR = 'Map © Esri, HERE, Garmin, USGS, OpenStreetMap';
-  const JOIN = location.origin + '/';
+  const CODE = ((location.pathname.match(/^\/([bcdfghjkmnpqrstvwxz]{4})(?:\/|$)/i) || [])[1] || '').toUpperCase(); // this game's join code, from the address
+  const JOIN = location.origin + (CODE ? '/' + CODE : '/');
   const NOTES_KEY = 'area-notes';
   let G, map;
 
@@ -12,7 +13,7 @@
 
   async function boot() {
     let d;
-    try { d = await (await fetch('/api/game')).json(); } catch { d = null; }
+    try { d = await (await fetch('/api/game' + (CODE ? '?g=' + CODE : ''))).json(); } catch { d = null; }
     if (!d?.game) { $('#app').innerHTML = '<p>No game yet.</p>'; return; }
     G = d.game;
     const h = G.home;
