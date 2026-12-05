@@ -1,28 +1,31 @@
-# SameSpot: business and build plan
+# Business and build plan
 
-Working name: **SameSpot** (see section 3). Written 5 December 2026. Everything here is a recommendation with a default chosen, so work can proceed; the decisions that are yours are collected in section 14.
+Working name: **Gallivant** (not final; see section 3). Version 2, 5 December 2026, rewritten after your first round of answers. What changed from version 1: the product is now positioned as **outdoor party games** instead of scavenger hunt software, there is a lineup of five games with ready-made and make-your-own versions of each, the pricing has four ways to earn instead of one, and building is tied to a go or no-go checkpoint with numbers.
 
-Contents: 1 Summary · 2 What we have today · 3 Name · 4 Logo and brand · 5 Customers · 6 Competition · 7 Pricing · 8 Product roadmap (what gets coded) · 9 Website · 10 Marketing · 11 Automation · 12 Legal, privacy, safety · 13 Money · 14 Open questions · 15 Calendar · 16 Sources
+Contents: 1 Summary · 2 What we have today · 3 Name · 4 Logo and brand · 5 Positioning and customers · 6 Competition · 7 The games · 8 Pricing and how it makes money · 9 Product roadmap (what gets coded) · 10 Website · 11 Marketing · 12 Automation · 13 Legal, privacy, safety · 14 Money and the go/no-go test · 15 Open questions · 16 Calendar · 17 Sources
 
 ---
 
 ## 1. Summary
 
-**The product.** A host takes photos around a neighborhood, park, campus or office. Teams get those photos on their phones and race to stand in the *same spot* each one was taken from and send a picture back. GPS quietly judges every answer, nobody sees scores during the game, and the host reveals the results on a TV at the end like a game show.
+**What it is.** Party games for outside. A crew splits into teams, phones are the controllers, and the neighborhood, park, campus or city is the board. No app to install: scan a code and play. It ends with everyone back in one room watching the reveal.
 
-**Why it can be a business.**
+Your phrase for it is right: *friendslop in real life*. Cheap, chaotic, cooperative games you play with your people, except you are outdoors looking at the place you're in.
 
-- The game already works and has been played by a real family. The hard parts (GPS judging with a close-call queue, iPhone HEIC photos, location-permission help, random teams, the TV reveal) are built.
-- No app to install. Players scan a QR code. Every competitor found in an app-store search requires an install.
-- The mechanic is different. Other scavenger hunt apps are lists of text missions ("take a photo with a stranger"). This is "find where this exact photo was taken", which needs no writing from the host and works for ages 6 to 80.
-- It costs almost nothing to run (under 5 cents a game), so a $19 event pass is about 95% margin.
-- Each game shows the product to 10 to 40 people, most of whom host something themselves within a year.
+**The closest model is Jackbox, not Goosechase.** Jackbox sells a pack of five party games for about $25 to $30; one person buys, everyone else joins free from a phone with a room code. That is this product, moved outdoors. It also answers your "maybe five game types": yes, exactly five, sold as one pack.
 
-**The business in one line.** Self-serve, pay-per-event, no sales calls: free for small games, **$19** for a party, **$49** for a big event, **$99/year** for people who host often, **$299** for organizations.
+**Premade and hosted are not two products.** Every game can be played two ways: pick a ready-made one, or make your own. What makes that possible is an **autopilot game master**: the app starts the clock, judges, and runs the reveal, so nobody has to sit out as host. A person can still take over as game master for big events. One engine, one code path.
 
-**The plan in one line.** Turn the single family game into a multi-host product in December, let people play free over the holidays to collect photos and testimonials, turn on payments in January, and make Easter (28 March 2027) the first paid season and Thanksgiving 2027 the big one.
+**Is the competition too big?** No. The largest consumer player, Let's Roam, is about 30 people with revenue estimated near $5 million. Goosechase belongs to Kahoot and has been raising prices toward $400 and up per event. They are small companies that prove people pay, and none of them is a party-game brand for friend groups and families.
 
-**What is needed from you.** About ten decisions (section 14), roughly two hours of account setup that only a person can do (company, bank, Stripe, domain), and about 30 minutes a week approving what the automation queues up.
+**Will it make money?** Honestly: unknown until tested, and the plan is built so finding out is cheap. Games sold to friend groups at $24 will not make a living alone. The money is in four layers that share one product:
+
+1. **Party Pass** for friends and families: $24 a day or $59 a year.
+2. **Local hunts**: ready-made games for a specific city, $29 a team, also sold through tour marketplaces that already have the buyers.
+3. **Events** for companies, schools and big groups: $249 to $999, self-serve.
+4. **Operators**: tour companies, hotels, campgrounds, museums and towns who run games for their own customers, $99 a month and up. This is the recurring part.
+
+**The test.** Build only the minimum (many hosts, autopilot, two games), put it in front of real groups and real checkout pages for six weeks, and decide at the end of January against written numbers (section 14). The cost of finding out is about six weeks and under $500.
 
 ---
 
@@ -36,7 +39,7 @@ Contents: 1 Summary · 2 What we have today · 3 Name · 4 Logo and brand · 5 C
 | Stack | One Cloudflare Worker (1,058 lines), D1 database, KV for photos, plain JavaScript, no framework. 6,600 lines total. |
 | Tests | Five scripts that run against a local server. No CI. |
 
-**What stops it being a product** (all addressed in section 8):
+**What stops it being a product** (all addressed in section 9):
 
 1. **One game for the whole world.** The server always loads "the newest game" (`src/worker.js:214` and `:474`). There is no notion of separate hosts or separate games running at once.
 2. **One shared host password** set as a server secret. No sign-up.
@@ -53,44 +56,38 @@ The good news: every table already carries a `game_id`, so item 1 is a contained
 
 ## 3. Name
 
-**Recommendation: SameSpot.**
+You asked me to keep looking. With the new positioning, the name should be an umbrella for several games and should sound like play, not like software. "SameSpot" is still good, as the name of the first game inside the pack.
 
-It says the mechanic in two words (stand in the same spot), it is easy to say out loud at a party ("we're playing SameSpot"), it is not tied to one holiday, and it is not tied to photos only, which leaves room for later game modes.
+| Name | What it says | Domains checked 5 Dec 2026 | Watch out for |
+|---|---|---|---|
+| **Gallivant** (my pick) | The dictionary meaning is the product: to go from place to place having fun. Works as a verb: "let's gallivant". | gallivant.games and playgallivant.com available. gallivant.app and gallivantgames.com taken. | People may spell it "galavant". A small travel-tracking app called Gallivant World exists. |
+| **Skedaddle** | Run off, fast and silly. Kids love saying it. | skedaddle.games and playskedaddle.com available. | A bus-charter company and a cycling-holiday company use the name in other fields. |
+| **Free Range** | Unplugged, roaming, outdoors. Easiest to spell. | freerange.games and playfreerange.com available. | Generic words: harder to trademark and to find in search (eggs). |
+| **Whereabouts** | Location and groups, slightly mysterious. | whereabouts.games available. playwhereabouts.com taken. | Less playful. Only one good domain. |
+| **Hijinks** | Chaotic fun with friends: the friendslop feeling. | hijinks.games available. hijinks.app, playhijinks.com, gohijinks.com taken. | Says nothing about being outside. |
+| Out and About | Plain and warm. | outandabout.games available. | Very generic. |
+| SameSpot | The first game's mechanic. | samespot.app, playsamespot.com available. | Too narrow for five games. Keep it as a game name. |
+| Checked and taken | Recess, Romp, Ruckus, Touch Grass, Offscreen, Lollygag (the .games address or the play-.com address was gone) | | |
 
-| Name | Domain checked 5 Dec 2026 | Notes |
-|---|---|---|
-| **SameSpot** | **samespot.app available ($30/yr)**, playsamespot.com available ($10), samespot.games available ($20). samespot.com is taken. | Recommended. A web search found no app, game or company using the name. |
-| MatchTheShot | matchtheshot.com available ($10) | Very clear, good for search, but long and reads like a golf or basketball product. Good tagline material instead. |
-| Spot the Hunt | spotthehunt.com available ($10) | Friendly, but word order is odd and "hunt" pulls toward hunting. |
-| SnapSpot Hunt | snapspothunt.com available ($10) | "Snap" sits close to Snapchat. |
-| Photo Hunt (current) | not checked | Generic, cannot be protected, and "Photo Hunt" is a well-known bar arcade game. |
-| Rejected because the .com and alternatives were taken | standhere, stoodhere, findthisspot, spothunt, exactspot, hunthere, findtheframe, spotreveal, wherewasthis | |
+**Why Gallivant.** It is the only one whose meaning is the whole pitch, it is a real word nobody else in games owns, it suits a grandmother and a 20-year-old (who will use it half-ironically, which is how friendslop names work), and it leaves room for any game we add.
 
-**Domains to buy** (about $60 for the first year):
+**Domains to buy if you agree** (about $30 for the first year): `gallivant.games` as the main address and `playgallivant.com` as a redirect and for email. A `.games` address is longer to type than `.app`, so join links should also work from a short address; buy one once the name is final.
 
-- `samespot.app` as the main address. `.app` forces HTTPS, is short for typing a join link, and reads well on a QR poster.
-- `playsamespot.com` as a redirect, for people who assume `.com` and for email sending.
-- Optional: `samespot.games`.
+**Before committing** (I could not check these from here): a USPTO trademark search in classes 9, 41 and 42 at tmsearch.uspto.gov; the handles `@playgallivant` on Instagram, TikTok and YouTube; and a look at who owns gallivant.com.
 
-**Before committing** (things I could not check from here):
+**Names inside the product.** A session is a "game". The games have their own names (section 7). The person or autopilot running it is the "game master". The end is "the reveal".
 
-- A USPTO trademark search for "SameSpot" in classes 9, 41 and 42 at tmsearch.uspto.gov. Ten minutes.
-- Handles: `@samespot` or `@playsamespot` on Instagram, TikTok, YouTube, Facebook. Use `playsamespot` everywhere if `samespot` is gone on any of them, so all handles match.
-- Whether the owner of samespot.com is an active business in a related field.
-
-**Naming inside the product.** A game is a "hunt". The person running it is the "host" (replaces "admin"). The pictures to find are "spots". What a team sends back is a "find". The end is "the reveal". The big screen is "the TV".
-
-**Taglines.**
-
-- Primary: **Find the spot. Match the shot.**
-- For the landing page headline: "The photo scavenger hunt where you have to stand exactly here."
-- For hosts: "Take ten photos. We run the rest."
+**Taglines.** Primary: **Go outside and play.** Others: "Party games for outside." "Your town is the board." For the first game: "Find the spot. Match the shot."
 
 ---
 
 ## 4. Logo and brand
 
-Files are in `brand/`. Open `brand/brand-board.html` to see them together.
+**Status.** The logo in `brand/` was drawn for the name SameSpot. If the umbrella name changes, that mark (viewfinder brackets around a dot) becomes the icon for the Same Spot game, and the umbrella brand gets its own wordmark in the same style once you pick the name. Colors, type, look and voice below stay as they are either way. Each of the five games gets one icon in the same disc shape, in its own color, like lines on a transit map.
+
+One principle to add to the brand: **look up.** The games should need the phone for a few seconds at a time. Big type, one action per screen, then the phone goes back in a pocket. The product is the place and the people; say so in the marketing.
+
+Files are in `brand/`; `brand/brand-board.html` shows them together.
 
 **The mark.** An orange disc with four white corner brackets and a white dot in the middle. The brackets are a camera viewfinder; the dot is the spot you stand on. The disc is the same shape as the subway-line bullets the app's look is already based on, and it works as a map pin head, an app icon and a favicon without changes.
 
@@ -125,158 +122,166 @@ One caution: team Orange is the same as the brand orange. Rename and recolor tha
 
 **Voice.** Short sentences. Says what happens. Written for a ten-year-old and a grandparent at once. No exclamation marks except at the reveal. "Sent" not "Submission received". "You're outside the game area" not "Geofence violation". The existing app copy is the reference.
 
-**Themes.** Holidays become optional skins, not the brand: an emoji and one accent word per theme (Thanksgiving 🦃, Winter ❄️, Easter 🐣, Halloween 🎃, Birthday 🎂, Reunion, Field Day, Team Day). The host picks one when creating a hunt; default is none.
+**Themes.** Holidays become optional skins, not the brand: an emoji and one accent word per theme (Thanksgiving 🦃, Winter ❄️, Easter 🐣, Halloween 🎃, Birthday 🎂, Reunion, Field Day, Team Day). Whoever creates a game picks one; default is none.
 
 ---
 
-## 5. Customers
+## 5. Positioning and customers
 
-Ranked by how well the product fits today and how cheaply they can be reached.
+**The sentence.** For any group that has an afternoon together, [name] is a pack of team games you play outside with your phones, where the place you're in is the board. Unlike scavenger hunt software, it takes no setup, costs about what a board game does, and is built to be funny.
 
-| # | Who | When they need it | What they pay now | Plan |
-|---|---|---|---|---|
-| 1 | **Family hosts**: the person who organizes Thanksgiving, Easter, reunions, the cousin weekend | 6 to 8 fixed dates a year | Nothing, or a printable from Etsy ($3 to $8) | Free, then Party $19 |
-| 2 | **Birthday parents**, kids 7 to 14 | Year-round | $200 to $500 on a party venue; $20 to $40 on games | Party $19 |
-| 3 | **Teachers, camp and youth-group leaders, scout leaders** | Field day, orientation, end of term, every week at camp | Often a free educator plan elsewhere | Host Pass $99/yr |
-| 4 | **Neighborhood and community organizers**: block parties, HOAs, churches, libraries, running clubs | Spring to fall | Little | Big Event $49 |
-| 5 | **Bachelorette, wedding-weekend and friend-trip planners** | Year-round, peaks spring to fall | $15 to $40 per person on city hunts | Party $19 or Big Event $49 |
-| 6 | **Companies and universities**: offsites, onboarding, orientation week | Year-round, peaks Sep and Jan | $400 to $1,200 per event | Organization $299 |
-| 7 | **Towns, museums, business districts** wanting a public hunt | Festivals | Agencies | Later. Needs a public always-on mode. |
+**What we are and aren't.**
 
-**Start with 1 and 2.** They match what is built, they decide alone in minutes with a card, and their events are full of other future hosts. Group 3 is the first subscription. Group 6 has the most money per sale, but they expect invoices, branding and security answers; serve them through the same self-serve checkout at a higher price and do not build a sales process.
+| We are | We are not |
+|---|---|
+| Party games for outside | Event software |
+| Something you play because it's fun | Something HR books |
+| Teams, chaos, a reveal | A list of tasks |
+| Mostly looking at the world | Mostly looking at a phone |
+| Ready in a minute | Something you build first |
 
-**The buyer's real problem.** "I have twenty people of all ages in one place for an afternoon and I need something everyone can do together that isn't a screen on the couch." The promise is: 15 minutes to set up, 60 to 90 minutes of everyone outside, and one loud moment at the end.
+**One product, several front doors.** You named families, parties, ice breakers, city tours and corporate team building. That is too many to build for separately, but not too many to sell to, because the game is identical and only the landing page and the price change.
+
+| Front door | What they want | What they get | What they pay |
+|---|---|---|---|
+| Friend groups, 16 to 35 | Something to do together that isn't a bar or a screen | The pack, ready-made games, play right now | Party Pass |
+| Families and parties | Everyone from 6 to 80 doing one thing | Same, plus make-your-own for the neighborhood | Party Pass |
+| Visitors and locals in a city | A fun way to see the place | Local hunts | Per team |
+| Ice breakers: orientation, new teams, youth groups, classrooms | Strangers talking within ten minutes | Snap List with ice-breaker packs | Party Pass or Events |
+| Company team days | An offsite activity that isn't embarrassing | Any game with a person as game master, logo, invoice | Events |
+| Operators: tours, hotels, camps, museums, towns | An activity to offer their own customers | Their own branded games on our engine | Monthly |
+
+**Who to aim the brand at.** Friend groups and families. They set the tone, they spread it for free, and a brand that friends think is fun sells to companies more easily than a brand built for companies sells to friends. Companies and operators are where more of the money is, and they get their own pages, but they buy the same playful thing.
 
 ---
 
 ## 6. Competition
 
-Prices below come from third-party trackers and reseller listings and they disagree with each other; treat them as rough and re-check before quoting any of them publicly.
+Figures come from third-party trackers and business directories that disagree with each other; treat them as rough.
 
-| Competitor | What it is | Price seen | Where SameSpot differs |
+| Competitor | What it is | Size and price seen | Where we differ |
 |---|---|---|---|
-| Goosechase (owned by Kahoot) | Mission-list hunts for companies and schools. App install. | Free for 3 teams. A single paid event was tracked at $199, raised to $399 in April 2026, then moved to a slider by participant count. Older support pages list $499 for 100 people. | No install, a fraction of the price, built for families first. |
-| Scavify | Corporate hunts and engagement. App install. | Quote only; one review site says from about $1,080 per event. | Self-serve with public prices. |
-| Eventzee, Loquiz, Actionbound, Locatify | Builders for events, schools and tourism. App install. | Quote or subscription. | Zero writing: photos are the clues. |
-| Let's Roam and similar | Pre-made city hunts sold per ticket. | About $12 to $15 per person. | Your own place and your own photos, one price for the whole group. |
-| HuntMob, Snapling, PlaySnapGo and other small apps | Consumer photo hunts. App install. Host approves every photo by hand. | Free or cheap. | GPS judges automatically; the TV reveal. |
-| Etsy printables | Paper lists. | $3 to $8. | Live map, automatic scoring, the reveal. |
+| Goosechase (owned by Kahoot) | Mission lists for companies and schools. App install. | Free for 3 teams. A single event was tracked at $199, then $399 from April 2026, then a slider by headcount. | A game, not a tool. No install. A tenth of the price for small groups. |
+| Scavify | Corporate hunts. App install. | Quote only; one review says from about $1,080 an event. | Public prices, self-serve. |
+| Let's Roam | Ready-made city hunts, per ticket. App install. | About 30 staff; revenue estimated near $5M. About $12 to $15 a person. | Teams against each other with a reveal; make your own; one price per team. |
+| Eventzee, Loquiz, Actionbound, Locatify | Builders for events, schools, tourism. | Quotes and subscriptions. | No building needed. |
+| HuntMob, Scavos, Scavvy and a dozen small apps | Consumer photo hunts. App install; host approves each photo. | Free or cheap. | Autopilot judging, several games, the reveal. |
+| Jackbox | Indoor party games, phones as controllers, room codes. | About $25 to $30 for five games; host buys. | The model we copy, outdoors. Not a competitor for the same afternoon. |
+| Board games, lawn games, Etsy printables | What families actually buy today. | $3 to $40. | Live, automatic, different every time. |
 
-**Position.** Not "a cheaper Goosechase". SameSpot is *the photo-matching hunt*: one mechanic, done well, no install, with a game-show ending. That is a category of one today; I found no product that combines find-the-photo's-spot, GPS judging and no install.
+**Reading it.** The business customers are served by tools that are getting more expensive. The city-tour customers are served by one mid-sized company. The friend-group customer, the one who made cheap co-op video games the biggest sellers of the last two years, is served outdoors by nobody. That is the opening, and it is the one you described.
 
-**What competitors could copy.** All of it, in a few months. The defenses are speed, the family niche they ignore, search rankings earned early (section 10), and a library of ready-made hunts.
+**What protects us.** Nothing technical. Speed, a brand people like, a growing library of ready-made games per city, and search rankings earned early.
 
 ---
 
-## 7. Pricing
+## 7. The games
 
-One-time passes, because most hosts run one or two events a year and resent subscriptions for that.
+Five games, one engine. Each has ready-made versions and a make-your-own version. Each can run on autopilot or with a person as game master.
 
-| Plan | Price | Limits | For |
+| # | Game | How it plays | Ready-made version | Make your own | Built? |
+|---|---|---|---|---|---|
+| 1 | **Same Spot** | Teams get photos and must stand where each was taken and send a picture back. GPS judges. | Local hunts made for a city or park | Take 10 photos of your neighborhood | Yes |
+| 2 | **Snap List** | A list of things to photograph: "your whole team off the ground", "something older than all of you", "the worst parking job". At the reveal everyone votes on the best. | Packs that work anywhere: Friends, Family, Ice Breaker, Team Day, Date, Holiday | Write your own list | No. Small: reuses teams, sending photos and the reveal. |
+| 3 | **Trail** | One clue at a time; reaching a spot unlocks the next, with a bit of story at each stop. | City and neighborhood tours | Drop pins and write clues | No. Medium. Opens the city-tour market. |
+| 4 | **Hide and Seek** | One team hides inside the play area. Seekers get a hint every few minutes and the area shrinks. | Works anywhere: draw the area and go | Same | No. Medium: reuses the live map and boundary. |
+| 5 | **Turf** | The map is cut into zones. A team claims a zone by getting there and sending a photo; others can steal it. Most zones at the end wins. | Works anywhere | Same | No. Medium. |
+
+**Three ways in, on the first screen:**
+
+- **Play now**: games that need no setup (Snap List, Hide and Seek, Turf). Pick, share the code, go.
+- **Play here**: ready-made local games near you (Same Spot and Trail).
+- **Make your own**: for your street, your office, your wedding weekend.
+
+**Order to build.** Same Spot exists. Snap List next, because it is cheap, needs no location setup, and gives a stranger something to play within a minute of landing on the site. Then Trail, because it unlocks local hunts and operators. Then Hide and Seek and Turf, which are the most "friendslop" and the best on video.
+
+**On your worry about over-complicating.** The risk is real if each game grows its own screens. The rule that prevents it: every game is the same five steps (join, teams, play, come back, reveal) and differs only in what the play screen asks for and how it is judged. If a game idea needs a sixth step, it doesn't ship.
+
+**Ready-made local games without visiting every city.** Three sources, in order: hunts that hosts choose to publish; operators who build their own; and games assembled from openly licensed, geotagged photos (Wikimedia Commons, Mapillary) and checked by a person or by Claude before going live. The third needs a license and quality check before we rely on it.
+
+---
+
+## 8. Pricing and how it makes money
+
+**The principle.** One person pays, everyone else plays free, like Jackbox. Prices are flat, public, and bought with a card in a minute. No "contact sales".
+
+| Product | Price | What it includes | Who buys |
 |---|---|---|---|
-| **Free** | $0 | 1 hunt at a time, up to 8 players, up to 6 spots, results on phones (no TV reveal) | Trying it in the yard. Small families play free forever, which is marketing. |
-| **Party** | **$19** per hunt | Up to 30 players, 30 spots, TV reveal, photo recap page for 30 days | Family holidays, birthdays |
-| **Big Event** | **$49** per hunt | Up to 100 players, co-hosts, recap for 90 days | Reunions, block parties, weddings, school events |
-| **Host Pass** | **$99** per year | Unlimited hunts of up to 40 players, saved photo sets, themes | Teachers, camps, youth groups, the family that plays every holiday |
-| **Organization** | **$299** per hunt, or $999 per year | Up to 300 players, your logo on the TV and recap, invoice and receipt, data deleted on request | Companies, universities |
+| **Free** | $0 | Snap List starter pack and one small Same Spot, up to 6 players | Anyone trying it |
+| **Party Pass, day** | **$24** | All five games, all packs, up to 30 players, for 24 hours | Friends, families, parties |
+| **Party Pass, year** | **$59** | The same, all year, up to 30 players a game | Families, teachers, youth leaders, friend groups who play monthly |
+| **Local hunt** | **$29 per team** (up to 6 people) | One ready-made city game | Visitors, date nights, bachelorettes |
+| **Event 50** | **$249** | Up to 50 players, person or autopilot game master, your logo, invoice | Small company teams, classes |
+| **Event 150** | **$499** | Up to 150 | Offsites, orientation |
+| **Event 500** | **$999** | Up to 500 | Conferences, campuses |
+| **Operator** | **$99 a month**, or $990 a year | Publish your own branded games, unlimited plays up to 30 players each, your own join page | Tour companies, hotels, camps, museums, towns |
 
-Details:
+Notes:
 
-- A pass is used up when the host presses Start, not when it is bought. "Reset and play again" on the same day is free.
-- Money-back if the game didn't work, no questions, within 7 days (automated, section 11).
-- Launch offer for the first season: Party at $9 with code `FIRST`.
-- Teachers: Host Pass free for the first year for anyone with a school email, in exchange for a testimonial. Schools are how Goosechase spread.
-- Prices end in 9 and are whole dollars. No per-player pricing; it makes hosts do arithmetic.
-- Revisit after 100 paid hunts. The likeliest change is Party going to $24 or $29.
+- A day pass costs less than $1 to $3 a head for a normal group, and less than one round of drinks.
+- The day pass starts when the first game starts, and money comes back automatically if the game didn't work.
+- The Events prices sit well under what was tracked for Goosechase ($399 and up) and Scavify (about $1,080) while being ten to forty times the Party Pass. Same product; they are paying for headcount, a logo and an invoice.
+- Operators selling a game to their own customers at $10 to $30 a head earn back the monthly fee with one booking.
+- Local hunts can also be listed on tour marketplaces (Viator, GetYourGuide and similar). They keep roughly 20% to 30%, but they bring buyers who are already searching for something to do in that city.
+- Later, once there is a library: creators who publish a local hunt that sells get a share.
 
-**Why a free plan with real limits.** The player cap (8) is the lever: almost every event worth paying for has more than 8 people, and the host discovers that while inviting people, before the game, when $19 is an easy yes.
-
----
-
-## 8. Product roadmap: what gets coded
-
-Sizes: S is under a day of agent work, M is one to two days, L is three to five. Each milestone ends deployable.
-
-### M0. Foundations (S)
-
-- Rename "admin" to "host" in copy; remove the turkey and "Dad" from defaults; move holiday flavor into themes.
-- GitHub Actions: run the test scripts against a local Worker on every push; deploy to a staging Worker on merge to `main`; deploy to production on a tagged release; apply database migrations automatically.
-- A numbered migration runner so nobody applies SQL files by hand.
-- Staging and production as separate Workers and databases.
-
-### M1. Many hosts, many hunts (L). The main change.
-
-- **Host accounts by email link.** No passwords: enter an email, tap the link. Tables: `hosts`, `host_login_tokens`, `host_sessions`. The existing invite and session code is reused for co-hosts.
-- **Hunts belong to hosts.** Add `host_id` to `games` and `photo_sets`. Replace the two "newest game" lookups with a lookup by join code (for joining and the TV) or by the player's token (for everything after joining).
-- **Join codes and links.** A 4-letter code, no confusing letters, unique among live hunts: `samespot.app/KQRT`. The QR code encodes that. The TV is `samespot.app/tv/KQRT`.
-- **Host dashboard** at `/host`: list of hunts, "New hunt", duplicate, delete.
-- **Create-a-hunt wizard**: name and theme, then "walk around and take your photos", then the play area drawn automatically around the photos' locations with a margin (replaces the hard-coded Manhattan block), then home base at the host's current location, then teams, then a share screen with the QR.
-- **Co-hosts** per hunt (the current "admins" feature, scoped to one hunt).
-- Every host endpoint checks that the hunt belongs to the signed-in host. A test proves host A cannot read or change host B's hunt.
-
-### M2. Production hardening (M)
-
-- Photos move from KV to R2, with a one-time copy script.
-- Photos shrink in the browser before upload (longest side 2,000 px) to save data on weak signal.
-- Map tiles from a provider that allows commercial use (Stadia Maps, MapTiler, or self-hosted Protomaps on R2).
-- Limits: sign-up and join rate limits, Cloudflare Turnstile on the email form, upload size and type checks, player caps enforced on the server.
-- **Retention job** (daily): location trails deleted 24 hours after a hunt ends; players' photos deleted when the recap expires; abandoned hunts deleted after 90 days.
-- "Delete this hunt and everything in it now" button for hosts.
-- Error alerts to email; uptime check; a status page.
-- A load test: 20 hunts of 30 players at once.
-
-### M3. Payments (M)
-
-- Stripe Checkout for passes and the Host Pass; Stripe Tax on; customer portal for receipts and cancelling.
-- Webhook sets the plan on the hunt or host. Server enforces the caps.
-- Upgrade prompts at the natural moments: the 9th player tries to join; the host taps "TV reveal" on Free.
-- Promo codes. Automatic refund rule.
-- Emails: receipt, "your hunt is ready", "your recap is ready".
-
-### M4. The parts that sell it (M)
-
-- **Recap page**: after the reveal, a shareable page with the final scores, every spot beside each team's attempt, and "Save all photos". Private link, expires by plan. Footer: "Host your own hunt, free."
-- **End-of-game screen on every player's phone**: scores, the recap link, and "Host your own".
-- **"Email me the photos"**: an optional field for adults at the end. This is the only place a player's email is ever asked for.
-- **Themes.**
-- **Demo hunt**: a fake game anyone can watch from the landing page, showing the phone, the host view and the TV reveal, using the existing how-to-play animation.
-- Post-game two-question survey for the host (would you play again; what went wrong).
-
-### M5. Less work for the host (L)
-
-- **Scout mode**: the host walks the route with the phone, taps once per photo; location, order and a suggested difficulty are filled in. Offline-tolerant.
-- **Photo coach**: Claude looks at each hunt photo and warns "this could be anywhere, add a landmark" or "a face is visible", and suggests a hint line. A few cents per hunt.
-- **Hunt library**: hosts can publish a hunt for a public place (a park, a downtown, a campus) for others to reuse. Each one is also a search landing page.
-- **Instant hunt** (research first): build a hunt for any address from street-level imagery. Mapillary's imagery is openly licensed with attribution; confirm the license terms and image quality before promising this. Google Street View's terms do not allow this use.
-- Printable kit: QR poster, rules sheet, winner certificates as one PDF.
-
-### M6. Later
-
-- Installable home-screen app with offline queueing of finds.
-- Live updates over Durable Objects instead of polling, if scale needs it.
-- Spanish, then French and German.
-- Other modes: riddle clues, "then and now" with old photos, always-on public hunts for towns and museums.
-- Organization features: logo upload, single sign-on, export.
-
-**Order and dependencies.** M0 → M1 → M2 → free public beta. M3 → paid launch. M4 runs alongside M3. M5 after launch, in the order usage data says.
+**Why this can make money when $19-a-hunt could not.** Version 1 had one buyer who pays once or twice a year. This has a cheap pass that spreads the brand, and three buyers above it who pay 10 to 500 times more for the same games: groups booking an event, tourists buying per team through channels that already exist, and operators paying every month.
 
 ---
 
-## 9. Website
+## 9. Product roadmap: what gets coded
 
-A draft of the home page is at `site/index.html`.
+Sizes: S is under a day of agent work, M is one to two days, L is three to five. Each stage ends deployable. Stage A is the only one to build before the go/no-go test.
 
-**Structure.** One domain. Marketing pages are static files served by the same Worker; the game is at `/KQRT`, the host area at `/host`.
+### Stage A. Enough to test (about two weeks)
+
+- **A1. Foundations (S).** Tests run on every push; staging and production deploys; automatic database migrations. Family wording, the turkey and the hard-coded Manhattan play area become defaults a game can change.
+- **A2. Many games at once (L).** Accounts by email link (no passwords). Games belong to an account. Replace the two "newest game" lookups with lookup by join code or by the player's token. Four-letter join codes and short links. A dashboard: my games, new game. A test proving one account cannot see another's games.
+- **A3. Autopilot game master (M).** Start, timer, automatic judging of close calls, automatic end and reveal on every phone, with the TV optional. The person who made the game can play in it.
+- **A4. Snap List (M).** Prompt packs as data, the play screen, and a voting reveal. Six starter packs written with Claude and edited by hand.
+- **A5. The essentials for strangers (M).** Photos to R2 and shrunk before upload; map tiles from a provider that allows commercial use; rate limits; player caps; daily deletion of locations and old photos; error alerts.
+- **A6. Checkout (S).** Stripe for the day pass and the Event tiers, so the test measures real payments.
+- **A7. The site (S).** Home page, one page per front door, pricing.
+
+### Stage B. If the test says go
+
+- **Trail (M)** and the **local library (M)**: publish a game, browse by city, each one a public page.
+- **Recap page (S)**: scores and every photo, shareable, with "play your own" at the bottom. End-of-game screen on every phone.
+- **Operator accounts (M)**: branded join page, their games, monthly billing.
+- **Event features (S)**: logo upload, invoice, person-as-game-master tools that already exist (judge queue, messages, live map).
+- **Year pass, promo codes, referral codes, automatic refunds (S).**
+- **Themes and seasonal packs (S).**
+
+### Stage C. Growing
+
+- **Hide and Seek (M)** and **Turf (M)**.
+- **Scout mode (M)**: walk and tap to build a Same Spot or Trail game.
+- **Game coach (S)**: Claude checks make-your-own photos and clues and suggests fixes.
+- **Auto-built local games (L)** from openly licensed geotagged photos, after the license check.
+- **Marketplace listings (S each)**: Viator, GetYourGuide.
+- Installable home-screen app with offline queueing; Spanish; live updates without polling if scale needs it.
+
+**What already exists and carries over unchanged:** teams and random teams, joining by QR, location help, the play-area boundary, messages, the judge queue, the live map, the TV reveal, photo sets.
+
+---
+
+## 10. Website
+
+A draft of the home page is at `site/index.html`. It was written for version 1 (the SameSpot name, one game, the old prices) and will be redone once the name is chosen; treat it as a look at the visual style.
+
+**Structure.** One domain. Marketing pages are static files served by the same Worker; a game is at `/KQRT`, your account at `/me`.
 
 | Page | Purpose |
 |---|---|
-| `/` | Headline, 20-second demo video, how it works in three steps, the reveal, occasions, pricing, questions, "Start a free hunt" |
-| `/pricing` | The table from section 7, questions about refunds and limits |
+| `/` | Headline, 20-second video, the three ways in (play now, play here, make your own), the five games, the reveal, who it's for, pricing, questions |
+| `/games/same-spot`, `/games/snap-list`, … | One page per game: how it plays, a short clip, "play this" |
+| `/pricing` | The table from section 8, questions about refunds and limits |
 | `/how-it-works` | For hosts: a full walkthrough with screenshots |
 | `/demo` | The watchable fake game |
-| `/for/thanksgiving`, `/for/easter`, `/for/birthday-parties`, `/for/family-reunions`, `/for/team-building`, `/for/classrooms`, `/for/camps`, `/for/bachelorette`, `/for/block-parties`, `/for/halloween`, `/for/christmas` | One page per occasion, each with its own photos, a sample spot list and a themed call to action |
-| `/ideas/…` | Articles (section 10) |
-| `/hunts/…` | The public hunt library, when M5 ships |
+| `/for/friends`, `/for/families`, `/for/ice-breakers`, `/for/team-building`, `/for/operators` | The front doors from section 5, each with its own words, photos and price |
+| `/for/thanksgiving`, `/for/easter`, `/for/birthday-parties`, `/for/family-reunions`, `/for/classrooms`, `/for/camps`, `/for/bachelorette`, `/for/halloween`, `/for/christmas` | One page per occasion, each with a suggested game and pack |
+| `/in/[city]` | Local games in that city |
+| `/ideas/…` | Articles (section 11) |
 | `/help` | Help center: location not working, iPhone photos, TV setup, refunds |
 | `/safety` | How to run a safe hunt; what data is kept |
 | `/terms`, `/privacy` | Legal |
@@ -284,23 +289,23 @@ A draft of the home page is at `site/index.html`.
 
 **Home page copy.**
 
-- Headline: **Find the spot. Match the shot.**
-- Sub-headline: "A photo scavenger hunt for your family, your party or your team. You take the photos. They race to stand in the same spots. Results stay secret until the big reveal."
-- Button: **Start a free hunt**. Under it: "No app to install. Free for up to 8 players."
-- Three steps: "1. Take your photos. Walk around and snap 10 spots. 2. Everyone scans to join. Teams race to find each spot and send a photo from it. 3. Reveal the winner. Scores stay hidden until you show them on the TV."
+- Headline: **Go outside and play.**
+- Sub-headline: "Five team games for your friends, your family or your whole office. Your phones are the controllers. Your town is the board."
+- Button: **Play now, free**. Under it: "No app to install. One person pays, everyone else joins free."
+- The three ways in: "Play now: games that work anywhere. Play here: games made for where you are. Make your own: for your street, your office, your weekend."
 - Proof: one real quote and one real photo from Thanksgiving 2026 (needs your permission and the family's).
 
 **Technical.** Static HTML and CSS, no framework, under 100 KB before images, system fonts. Open Graph image and description on every page. `sitemap.xml`, `robots.txt`, structured data for the product and the questions. Cloudflare Web Analytics (no cookies, so no cookie banner). Five events tracked: visited, started sign-up, created a hunt, started a hunt, paid.
 
 ---
 
-## 10. Marketing
+## 11. Marketing
 
-Budget assumption: $0 to $300 a month until paid hunts cover more. Everything below is designed to be produced by automation and approved by you in batches.
+Budget assumption: $0 to $300 a month until sales cover more. Everything below is designed to be produced by automation and approved by you in batches.
 
 ### The loop that matters most
 
-Every hunt puts the product in front of 10 to 40 people at their happiest moment with it. So: the brand is on the join screen, the TV lobby and the reveal; the recap page gets shared in the family chat; every player's last screen says "Host your own hunt, free". Measure how many new hosts first arrived as players. If each paid hunt produces even 0.3 new hosts, growth compounds without ads.
+Every game puts the product in front of 10 to 40 people at their happiest moment with it. So: the brand is on the join screen, the TV lobby and the reveal; the recap page gets shared in the family chat; every player's last screen says "Play this with your own crew, free". Measure how many new accounts first arrived as players. One new account for every five games is the target in section 14.
 
 ### Search (the main channel)
 
@@ -323,6 +328,19 @@ The reveal is naturally filmable: a room of people shouting at a TV. TikTok, Ins
 
 Facebook groups for party planning, homeschooling, scout leaders and PTA; Reddit (r/Parenting, r/familyreunion, r/Teachers, r/summercamp) following each community's rules about self-promotion; Nextdoor for a local hunt. One genuine post per community, around the relevant season, from your own account. This cannot and should not be automated.
 
+### Friend groups: the new main audience
+
+- Short video is the channel. Hide and Seek, Turf and the Snap List reveal are made to be filmed; a group's own clip is the ad.
+- A "play this with your friends this weekend" post each Thursday, with one pack.
+- College campuses in September and January: one student ambassador per campus gets year passes to give away.
+- Creators who already film real-world games with friends: free passes, no script.
+
+### Companies and operators: outreach, not ads
+
+- Companies: the Events page, search ads on team-building phrases, and short personal emails to office managers and offsite planners. Replies are answered by you at first; this is the "work hard to set it up" part.
+- Operators: a list of walking-tour companies, hotels, campgrounds, escape rooms, museums and tourism offices per city, built automatically; a three-email sequence offering a free month; a 15-minute setup call for the first ten.
+- Tour marketplaces: list each local hunt once the library has them.
+
 ### Email
 
 Lists: hosts, players who asked for photos, printable downloaders. Sequences:
@@ -333,14 +351,14 @@ Lists: hosts, players who asked for photos, printable downloaders. Sequences:
 
 ### Partnerships and press
 
-- Teachers and camps: the free first-year Host Pass.
-- 20 family, parenting and party-idea bloggers: a free Big Event pass and the story. Local news loves "local dad's Thanksgiving game becomes an app" in mid-November.
+- Teachers and camps: a free first-year pass in exchange for a testimonial.
+- 20 family, parenting and party-idea bloggers: a free year pass and the story. Local news loves "local dad's Thanksgiving game becomes an app" in mid-November.
 - Product Hunt and Hacker News ("Show HN") at paid launch: small, but they produce the first backlinks.
-- A referral code for every host: give $5 off, get a free Party pass.
+- A referral code for every host: give $5 off, get a free day pass.
 
 ### Paid ads
 
-Not until the free channels show a conversion rate. Then test $10 a day on search ads for exact occasion phrases in the four weeks before each holiday, and stop anything where a paid hunt costs more than $8 to acquire.
+Not until the free channels show a conversion rate. Then test $10 a day on search ads for exact occasion phrases in the four weeks before each holiday, and stop anything where a day pass costs more than $8 to sell or an event more than $80.
 
 ### Seasonal calendar
 
@@ -348,7 +366,7 @@ Not until the free channels show a conversion rate. Then test $10 a day on searc
 |---|---|
 | Dec 2026 | Free beta: Christmas and New Year gatherings |
 | Jan to Feb | Valentine's and "galentine's" parties, winter birthday parties, company kickoffs |
-| Mar | **Easter, 28 Mar 2027**: first paid season |
+| Mar | **Easter, 28 Mar 2027**: first seasonal push |
 | Apr to Jun | School field days, end-of-year, Mother's and Father's Day, graduation parties, bachelorettes |
 | Jun to Aug | Camps, family reunions, 4th of July, block parties |
 | Sep to Oct | Orientation weeks, company offsites, Halloween |
@@ -357,11 +375,11 @@ Not until the free channels show a conversion rate. Then test $10 a day on searc
 
 ### Numbers to watch
 
-Visitors → sign-ups → hunts created → hunts started → hunts paid. Players per hunt. New hosts who were players first. Host survey score. Refund rate. One weekly email with these (section 11).
+Visitors → free games started → passes and events sold. Players per game. New accounts that were players first. Survey score. Refund rate. Operator trials and conversions. One weekly email with these (section 12).
 
 ---
 
-## 11. Automation
+## 12. Automation
 
 The goal: the business runs itself day to day, and you spend about 30 minutes a week approving things and answering what the machines escalate.
 
@@ -394,13 +412,13 @@ The goal: the business runs itself day to day, and you spend about 30 minutes a 
 
 **Guardrails on the automation.** Nothing is published or sent to customers without either a rule you set once or your approval in a queue. Automated tasks get the narrowest access that works: the article writer can open pull requests but not deploy; the support drafter can write drafts but not send. Every automated refund and email is logged.
 
-**Running cost of the automation.** Roughly $20 to $60 a month at the start (section 13).
+**Running cost of the automation.** Roughly $20 to $60 a month at the start (section 14).
 
 ---
 
-## 12. Legal, privacy, safety
+## 13. Legal, privacy, safety
 
-Not legal advice. Budget one paid hour with a lawyer to review the terms and privacy policy before taking money.
+Not legal advice. Budget one paid hour with a lawyer to review the terms and privacy policy before the paid launch. The January test can run on plain template terms, sold to adults only.
 
 **Company.** A single-member LLC in your home state, an EIN, a business bank account. Stripe needs these. Keep business money separate from day one.
 
@@ -424,6 +442,7 @@ Not legal advice. Budget one paid hour with a lawyer to review the terms and pri
 
 - A safety screen in how-to-play: stay on sidewalks, cross at crossings, no running across streets, stay with your team, kids stay with an adult, no private property, be back by the end time.
 - The play-area boundary and "you're outside" warning already exist; keep them on by default.
+- Hide and Seek and Turf reward speed, so they get stricter defaults: a smaller play area, a rule screen about roads and private property, and an "adults and teens" label unless a grown-up is on each team.
 - Host checklist before Start: "Every spot is on public ground. No spot requires crossing a busy road. Every team with kids has an adult."
 - Terms: the host is responsible for choosing safe spots and supervising; liability is limited.
 - General liability insurance once revenue justifies it (roughly $400 to $800 a year).
@@ -432,94 +451,88 @@ Not legal advice. Budget one paid hour with a lawyer to review the terms and pri
 
 **Licenses.** The iPhone photo converter is under the LGPL: keep it as a separate, unmodified file with its license notice (it already is). Leaflet and the QR and EXIF libraries are permissively licensed. Add a `/licenses` page. Map data needs the OpenStreetMap credit shown on every map.
 
-**Trademark.** After the search in section 3 comes back clean, file "SameSpot" yourself with the USPTO (about $350 per class) once there is revenue.
+**Trademark.** After the search in section 3 comes back clean, file the chosen name yourself with the USPTO (about $350 per class) once there is revenue.
 
 ---
 
-## 13. Money
+## 14. Money and the go/no-go test
 
-**Cost to run one 30-player, 90-minute hunt.** About 40,000 small requests, 150 photos, a few database writes: under $0.05 on Cloudflare. Card fees on $19 are about $0.85. Margin about 95%.
+**Cost to run one game.** Under $0.05 on Cloudflare for 30 players and 90 minutes. Card fees on $24 are about $1. Margin about 95%. The business risk is your time and attention, not money.
 
-**Fixed costs, first year.**
+**Fixed costs, first year.** About $1,100 to $3,300: domains $30 to $60, Cloudflare $60, email $0 to $240, map tiles $0 to $240, social scheduler $0 to $350, Claude for automation and in-product features $240 to $720, LLC $100 to $800 by state, one hour of a lawyer $300 to $500, optional trademark $350.
 
-| Item | Cost |
-|---|---|
-| Domains | $60 |
-| Cloudflare Workers paid plan | $60 ($5/month) |
-| Email sending | $0 to $240 |
-| Map tiles | $0 to $240 |
-| Social scheduler | $0 to $350 |
-| Claude for automation and in-product features | $240 to $720 |
-| LLC and registered paperwork | $100 to $800, by state |
-| Lawyer, one hour | $300 to $500 |
-| Trademark, optional | $350 |
-| **Total** | **about $1,100 to $3,300** |
-
-**Three pictures of year one.** These are illustrations built on assumptions, not forecasts; nobody knows the conversion rates until real hosts arrive.
+**Three pictures of year one.** Illustrations built on assumptions, not forecasts.
 
 | | Cautious | Middle | Good |
 |---|---|---|---|
-| Hunts started | 1,000 | 6,000 | 25,000 |
-| Share that pay | 15% | 20% | 20% |
-| Paid hunts | 150 | 1,200 | 5,000 |
-| Average pass | $22 | $25 | $27 |
-| Host Pass subscribers | 10 | 80 | 400 |
-| Organization sales | 0 | 10 | 60 |
-| **Revenue** | **about $4,300** | **about $41,000** | **about $193,000** |
+| Day passes at $24 | 200 | 1,200 | 5,000 |
+| Year passes at $59 | 20 | 150 | 700 |
+| Local hunt teams at $29, after about 20% in channel fees | 50 | 600 | 4,000 |
+| Events, average $400 | 5 | 50 | 250 |
+| Operators at $99 a month, average months paid | 1 × 6 | 12 × 7 | 60 × 8 |
+| **Revenue** | **about $9,700** | **about $80,000** | **about $401,000** |
 
-The cautious case covers its costs. The middle case needs about 500 hunts started a month on average, concentrated around holidays, which is what ranking on the first page for a handful of occasion searches would bring.
+What these say: the cautious case pays its costs and little else. The middle case is a good side income and needs about one event a week and a dozen operators, not viral luck. The good case is a real company and needs the operator and marketplace channels to work. In every case, friend groups and families bring in the smaller share of money and most of the attention.
 
-**When to reconsider.** If, after Easter and the summer, fewer than 10% of hosts whose hunts had more than 8 people paid, the price or the free limit is wrong: test before building more. If hosts sign up but do not start hunts, setup is too hard: move Scout mode and the hunt library forward.
+**The test: six weeks, under $500, decided at the end of January.**
 
----
+What gets built: Stage A only.
 
-## 14. Open questions
+What gets measured:
 
-Each has the default I will use if you don't say otherwise.
+| Question | How | Go if |
+|---|---|---|
+| Do strangers finish a game and want another? | 10 groups who are not your family play; two-question survey | 7 of 10 say they'd play again; at least 3 ask how to host |
+| Will friend groups and families pay $24? | Real checkout on the site; $150 of search and social ads to the family and friends pages | At least 2% of visitors who start a free game buy a pass, or 10 passes sold to strangers |
+| Will companies pay $249 or more? | The Events page with real checkout; $150 of search ads on "team building scavenger hunt" phrases; 30 emails to office managers and offsite planners you or I can find | 3 paid events, or 10 serious enquiries |
+| Will operators pay monthly? | 40 emails to walking-tour companies, hotels, campgrounds and escape rooms offering a free first month | 5 take the trial; 2 say they would pay |
+| Does it spread? | Count new accounts that first joined as players | 1 new host for every 5 games |
 
-**Decisions**
+**Decide.**
 
-1. **Name.** Default: SameSpot, on `samespot.app`.
-2. **Who first.** Default: families and parties first, teachers second, companies through self-serve only.
-3. **Prices.** Default: the table in section 7.
-4. **Your goal.** A side income that runs itself, or a company you would work on full time or raise money for? Default: a self-running side business, which is what this plan is sized for.
-5. **Launch timing.** Default: free beta before Christmas, payments in January, Easter as the first paid season.
-6. **Your time and budget.** Default: about 30 minutes a week and up to $300 a month.
-
-**Facts I need**
-
-7. Which state will the LLC be in, and do you already have a company?
-8. Do you have photos or video from Thanksgiving 2026, and will the family allow some on the website (faces of adults only, or none)?
-9. Is anyone else involved (a co-founder, the family member who ran it) who should have a share or a say?
-10. Should the original family game keep working at its current address during the rebuild? Default: yes, untouched, until the new version has run a real game.
-
-**Access I need, when you are ready**
-
-11. Cloudflare: authorize the Cloudflare connector, or add an API token to this environment, so staging and production can be deployed from here.
-12. Stripe: create the account and authorize the Stripe connector.
-13. The domain, bought by you (Cloudflare Registrar is cheapest and keeps everything in one place).
-14. An email-sending account (Resend) once the domain exists.
+- Three or more rows pass: go. Build Stage B and commit to the year.
+- Events or operators pass but friends and families don't: go, as a business-first product. Keep the playful brand; shift marketing spend.
+- Only "strangers like it" passes: it is a nice free game. Leave it running at near-zero cost, or stop.
+- Nothing passes: stop. You have spent six weeks and a few hundred dollars.
 
 ---
 
-## 15. Calendar
+## 15. Open questions
+
+This is the second and last round. Each has the default I will use.
+
+1. **Name.** Default: Gallivant, on `gallivant.games`.
+2. **Positioning.** Default: "party games for outside", aimed at friends and families, sold through separate front doors to companies and operators.
+3. **The five games.** Default: Same Spot, Snap List, Trail, Hide and Seek, Turf, built in that order.
+4. **Prices.** Default: the table in section 8.
+5. **The test.** Default: build Stage A now and decide at the end of January against the table in section 14.
+6. **Your time.** The test needs about 3 to 5 hours a week from you for six weeks: recruiting groups to play, sending the operator and company emails from your own address, and filming. After that, about 30 to 60 minutes a week. Is that right for "between self-running and serious"?
+7. **The family game.** Default: it keeps working at its current address, untouched, until the new version has run a real game.
+8. Which state for the LLC, and is there an existing company?
+9. Do you have photos or video from Thanksgiving, and may some go on the site?
+10. Is anyone else involved who should have a share or a say?
+
+**Access, when you're ready:** authorize the Cloudflare and Stripe connectors (both currently need sign-in), buy the domain, and create a Resend account for email.
+
+---
+
+## 16. Calendar
 
 | When | What | Who |
 |---|---|---|
-| This week | Answer section 14. Buy domains. Trademark and handle checks. Start the LLC. | You |
-| This week | M0 foundations | Built here |
-| By about 20 Dec | M1 many hosts + M2 essentials (R2, limits, retention). Free beta open. | Built here |
-| Christmas to New Year | 5 to 20 real families play free. Collect clips, quotes, bugs. | You invite; product collects |
-| January | M3 payments. M4 recap, demo, themes. Website live. Terms reviewed. | Built here; you do Stripe and the lawyer |
-| Late January | Paid launch. Product Hunt, Show HN, 20 bloggers. Article engine on. | Automated + you approve |
-| February | Easter pages and emails. Teacher program. | Automated |
-| March | Easter season. First real numbers. Price review. | You decide |
-| April to August | M5 in the order the data says. School, camp and reunion seasons. | Built here |
-| September to November | Halloween, then Thanksgiving 2027 with the origin story. | Automated + you film |
+| This week | Answer section 15. Trademark and handle checks. Buy the domain. | You |
+| 7 to 20 Dec | Stage A: many games, autopilot, Snap List, essentials | Built here |
+| 20 Dec to 3 Jan | Holiday groups play free. Film everything. First ten stranger groups. | You recruit; the product collects |
+| Early Jan | Checkout and the site go live. Ads and outreach emails start. LLC and Stripe set up. | Built here; you send and approve |
+| **31 Jan** | **Go or no-go** against section 14 | You |
+| Feb to Mar, if go | Stage B: Trail, local library, recap, operators. Lawyer review. Paid launch. | Built here |
+| Late Mar | Easter (28 Mar): first seasonal push | Automated |
+| Apr to Aug | Stage C. Campus, camp, reunion and tourist seasons. Marketplace listings. | Built here |
+| Sep to Nov | Orientation weeks, offsites, Halloween, then Thanksgiving with the origin story | Automated; you film |
 
 ---
 
-## 16. Sources
+## 17. Sources
 
 Competitor prices and market figures, checked 5 December 2026. Several are third-party aggregators that disagree with each other.
 
@@ -533,3 +546,8 @@ Competitor prices and market figures, checked 5 December 2026. Several are third
 - Consumer apps: https://apps.apple.com/us/app/huntmob/id1553794206 , https://apps.apple.com/us/app/questovery/id6458731191
 - Photo scavenger hunt app market report (paid report, method unclear): https://marketintelo.com/report/photo-scavenger-hunt-apps-market
 - Domain availability: Squarespace Domains search, 5 December 2026.
+- Jackbox pricing and model: https://www.weekend.com/post/jackbox-price and https://store.steampowered.com/app/331670/Jackbox_Party_Pack/
+- Friendslop games, prices and sales: https://www.pcgamer.com/games/2025-was-the-year-friendslop-reigned-and-so-many-low-cost-ways-to-have-fun-with-your-pals-couldnt-have-come-at-a-better-time and https://appmagic.rocks/blog/friendslop-steam-games-2025
+- Let's Roam size (third-party estimates): https://bouncewatch.com/company/lets-roam and https://www.zoominfo.com/c/lets-roam/451130996
+- Tour marketplace commissions: https://dmcquote.com/guides/ota-supplier-commission-rates and https://www.trekksoft.com/en/blog/viator-vs-get-your-guide
+- Gallivant World app: https://apps.apple.com/us/app/gallivant-world/id6469463065
