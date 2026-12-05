@@ -72,7 +72,7 @@ export default {
         return await admin(request, env, url, who);
       }
       if (url.pathname.startsWith('/api/')) return await player(request, env, url);
-      // samespot.app/KQRT is a game's join page; /KQRT/tv, /KQRT/host and /KQRT/map are its other screens.
+      // skedaddle.games/KQRT is a game's join page; /KQRT/tv, /KQRT/host and /KQRT/map are its other screens.
       const m = url.pathname.match(/^\/([bcdfghjkmnpqrstvwxz]{4})(?:\/(tv|host|map))?\/?$/i);
       const page = m ? ({ tv: '/tv', host: '/admin', map: '/area' }[m[2]] || '/') : null;
       if (m && env.ASSETS) return env.ASSETS.fetch(new Request(new URL(page, url.origin), request));
@@ -822,7 +822,7 @@ async function admin(request, env, url, who) {
 
   if (path === '/game' && method === 'POST') {
     const { name, copy, kind, pack } = await request.json().catch(() => ({}));
-    const g = { id: id(), name: String(name || 'Photo Hunt').slice(0, 60), code: newCode() };
+    const g = { id: id(), name: String(name || 'Skedaddle game').slice(0, 60), code: newCode() };
     while (await env.DB.prepare('SELECT 1 FROM games WHERE join_code = ?').bind(g.code).first()) g.code = newCode();
     // The main password's games carry on from the last one. Other hosts start blank unless they ask for a copy.
     const prev = who.owner || copy ? await hostGame(env, request, url, who) : null;

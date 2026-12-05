@@ -20,7 +20,7 @@
     let notes = ''; try { notes = localStorage.getItem(NOTES_KEY) || ''; } catch { /* private mode */ }
     $('#app').innerHTML = `
       <div class="area-head">
-        <h1>🦃 ${esc(G.name)}</h1>
+        <h1>${esc(G.name)}</h1>
         <div class="area-tools no-print">
           <button id="dlBtn">⬇ Download picture</button>
           <button id="printBtn">🖨 Print or PDF</button>
@@ -139,7 +139,7 @@
     ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#111';
     const maxW = qx - 2 * pad;
     let ty = H + pad;
-    ctx.font = `700 ${Math.round(34 * s)}px Helvetica, Arial, sans-serif`; ctx.fillText('🦃 ' + G.name, pad, ty, maxW); ty += 48 * s;
+    ctx.font = `700 ${Math.round(34 * s)}px Helvetica, Arial, sans-serif`; ctx.fillText(G.name, pad, ty, maxW); ty += 48 * s;
     ctx.font = `${Math.round(20 * s)}px Helvetica, Arial, sans-serif`;
     ctx.fillStyle = '#e8590c'; ctx.fillRect(pad, ty + 9 * s, 30 * s, 5 * s); ctx.fillStyle = '#111';
     ctx.fillText('Stay inside the orange line. Every photo is in there.', pad + 40 * s, ty, maxW - 40 * s); ty += 32 * s;

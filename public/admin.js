@@ -54,7 +54,7 @@
   function login(err) {
     $('#app').innerHTML = `
       <div class="login card stack">
-        <h1>Photo Hunt admin</h1>
+        <h1>Skedaddle host</h1>
         <form id="lf" class="stack"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required autofocus>
         <button class="btn-primary btn-big">Sign in</button></form>
         <p class="error">${esc(err || '')}</p>
@@ -77,7 +77,7 @@
     try { info = await fetch('/api/auth/invite?t=' + encodeURIComponent(token)).then((r) => r.json()); } catch { /* shown below */ }
     const done = () => { history.replaceState(null, '', location.pathname); }; // drop the token from the address bar
     if (!info.ok) {
-      $('#app').innerHTML = `<div class="login card stack"><h1>Photo Hunt admin</h1>
+      $('#app').innerHTML = `<div class="login card stack"><h1>Skedaddle host</h1>
         <p class="note">This link has expired or was already used. Ask for a new one.</p>
         <button class="btn-big" id="toLogin">I already have a password</button></div>`;
       $('#toLogin').onclick = () => { done(); A.pw ? boot().catch(() => {}) : login(); };
@@ -86,7 +86,7 @@
     $('#app').innerHTML = `
       <div class="login card stack">
         <h1>Welcome, ${esc(info.name)}!</h1>
-        <p class="muted" style="margin:0">Create a password to help run the Photo Hunt. It works on any phone or computer.</p>
+        <p class="muted" style="margin:0">Create a password to help run the game. It works on any phone or computer.</p>
         <form id="af" class="stack">
           <input type="text" name="username" autocomplete="username" value="${esc(info.name)}" hidden>
           <div><label for="np">New password</label><input id="np" type="password" autocomplete="new-password" minlength="8" required autofocus></div>
@@ -146,7 +146,7 @@
         try { await navigator.clipboard.writeText(link); } catch { $('#invLink').select(); document.execCommand('copy'); }
         $('#copyInv').textContent = 'Copied!';
       };
-      const sh = $('#shareInv'); if (sh) sh.onclick = () => navigator.share({ title: 'Photo Hunt admin', text: `Set your Photo Hunt admin password:`, url: link }).catch(() => {});
+      const sh = $('#shareInv'); if (sh) sh.onclick = () => navigator.share({ title: 'Skedaddle host', text: `Set your Skedaddle host password:`, url: link }).catch(() => {});
     };
     $('#signOut').onclick = async () => {
       if (!confirm('Sign out of the admin page on this browser?')) return;
@@ -204,7 +204,7 @@
     if (!$('#aName')) return;
     const waiting = (A.d?.finds || []).filter((f) => f.status === 'pending').length;
     const noPin = (A.d?.photos || []).filter((p) => p.lat == null).length;
-    $('#aName').textContent = g ? g.name : 'Photo Hunt';
+    $('#aName').textContent = g ? g.name : 'Skedaddle';
     const state = !g ? '' : g.status === 'ended' && g.revealed_at ? 'Results shown'
       : g.status === 'live' ? `Live · <span id="aTime">${g.ends_at ? timeLeft() : 'no timer'}</span>` : PHASE_TEXT[g.status];
     if ($('#status').innerHTML !== state) $('#status').innerHTML = state;
@@ -356,7 +356,7 @@
 
   function renderNoGame() {
     $('#body').innerHTML = `<div class="card stack narrow">
-      <h1>Create your game</h1><div><label for="gn">Game name</label><input id="gn" value="Thanksgiving Photo Hunt"></div>
+      <h1>Create your game</h1><div><label for="gn">Game name</label><input id="gn" value="Our game"></div>
       <button class="btn-primary btn-big" id="mk">Create game</button></div>`;
     $('#mk').onclick = async () => { await api('/game', 'POST', { name: $('#gn').value }); await refresh(); show('setup'); };
   }
@@ -954,7 +954,7 @@
           <section class="card sec" data-sec="judge"><h2>Judge queue <span class="count" id="jCount">0</span></h2><div id="judge"></div><div id="farList"></div></section>
           <section class="card sec stack" data-sec="msg"><h2>Send a message</h2>
             <div class="field-row"><label for="annTo">To</label><select id="annTo" class="grow"></select></div>
-            <div class="row">${["Head back to home base now 🏠", "15 minutes left!", "Dinner's ready! Come back 🦃"].map((t) => `<button class="btn-small" data-ann="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+            <div class="row">${["Head back to home base now 🏠", "15 minutes left!", "Time is nearly up. Start heading back"].map((t) => `<button class="btn-small" data-ann="${esc(t)}">${esc(t)}</button>`).join('')}</div>
             <div class="field-row"><input id="annText" maxlength="200" placeholder="Type a message…" class="grow" aria-label="Message"><button class="btn-primary" id="annSend">Send</button></div>
             <div id="annLast"></div></section>
           <section class="sec" data-sec="scores"><div id="tiles"></div></section>
@@ -1267,7 +1267,7 @@
 
   function tv() {
     const o = document.createElement('div'); o.className = 'tv';
-    o.innerHTML = `<button class="close" id="tvClose">Close</button><div style="font-size:3em">🦃</div><h1>${esc(A.d.game.name)}</h1><div class="qr">${qrSvg(playerUrl)}</div><h2 style="margin-top:1em;font-size:2em">Scan with your phone camera to join</h2><p class="muted" style="font-size:1.4em">${esc(playerUrl)}</p>`;
+    o.innerHTML = `<button class="close" id="tvClose">Close</button><h1>${esc(A.d.game.name)}</h1><div class="qr">${qrSvg(playerUrl)}</div><h2 style="margin-top:1em;font-size:2em">Scan with your phone camera to join</h2><p class="muted" style="font-size:1.4em">${esc(playerUrl)}</p>`;
     document.body.appendChild(o);
     $('#tvClose').onclick = () => o.remove();
   }

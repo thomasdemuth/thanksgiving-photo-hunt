@@ -1,4 +1,4 @@
-/* Thanksgiving Photo Hunt. One font, plain look: NYC subway signs + a turkey-orange accent. */
+/* Skedaddle. One font, plain look: subway signs + one orange accent. */
 :root {
   --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --ink: #111;
@@ -146,11 +146,13 @@ main.with-tabs { padding-bottom: calc(60px + var(--sp-5) + env(safe-area-inset-b
 .chips button { flex: 1 1 auto; min-width: 0; padding: 0 var(--sp-2); white-space: nowrap; gap: var(--sp-1); }
 .chips button.on { background: var(--ink); color: var(--white); }
 body.big .chips button { flex-grow: 0; } /* when they wrap, keep natural widths */
-.list-tools { display: flex; align-items: center; margin: var(--sp-3) 0; }
-.list-tools select { width: auto; min-height: 40px; padding: 0 var(--sp-2); }
-.list-tools { gap: var(--sp-2); flex-wrap: wrap; }
-.list-tools .btn-small { min-height: 40px; }
-.jump { margin-left: auto; } .jump input { width: 6.5em; min-height: 40px; padding: 0 var(--sp-2); }
+.seg button.narrow { flex: 0 0 4.5em; }
+.chips { flex-wrap: nowrap; gap: var(--sp-1); }
+.chips button { font-size: var(--fs-small); }
+.chips button.icon { flex: 0 0 44px; padding: 0; font-size: 1.25em; }
+body.big .chips { flex-wrap: wrap; }
+.jump { margin-top: var(--sp-2); } .jump input { width: 100%; min-height: 44px; }
+.chips + .grid, .chips + .empty, .jump + .grid, .jump + .empty { margin-top: var(--sp-3); }
 .grid.dense { grid-template-columns: repeat(4, 1fr); gap: var(--sp-1); }
 .grid.dense .tile .meta, .grid.dense .tile .pill, .grid.dense .tile.sent-pic .inset { display: none; }
 .grid.dense .tile .num { top: 2px; left: 2px; padding: 0 4px; }
@@ -158,10 +160,6 @@ body.big .chips button { flex-grow: 0; } /* when they wrap, keep natural widths 
 .tile .star { position: absolute; top: var(--sp-2); right: var(--sp-2); background: var(--yellow); color: var(--ink); font-size: var(--fs-small); line-height: 1.3; padding: 2px var(--sp-2); border-radius: var(--r-sm); }
 .grid.dense .tile .star { top: 2px; right: 2px; padding: 0 4px; }
 .star-btn.on { background: var(--yellow); }
-details.dsec { margin-bottom: var(--sp-3); }
-details.dsec summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; font-weight: 700; cursor: pointer; border-bottom: 2px solid var(--ink); margin-bottom: var(--sp-3); }
-details.dsec summary .count { margin-left: auto; font-weight: 400; color: var(--muted); }
-
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: .7em; }
 body.player .grid { gap: var(--sp-3); }
 .tile { position: relative; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--white); display: block; text-align: left; min-height: 0; font-weight: 400; }

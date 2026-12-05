@@ -49,7 +49,7 @@
         <div class="tv-map-wrap"><div id="tvMap"></div><div id="cornerQr"></div><div id="over"></div></div>
         <div class="tv-side">
           <header class="tv-top">
-            <span class="tv-title" id="title">🦃 Photo Hunt</span>
+            <span class="tv-title" id="title">Skedaddle</span>
             <span class="tv-clock" id="clock"></span>
             <span class="tv-status" id="status"></span>
           </header>
@@ -147,7 +147,7 @@
   function render() {
     const d = T.d;
     if (!d.game) { $('#over').innerHTML = '<div class="map-over"><div><h1>No game yet</h1><p>Create one on the admin page.</p></div></div>'; return; }
-    $('#title').textContent = '🦃 ' + d.game.name;
+    $('#title').textContent = d.game.name;
     renderStatus();
     renderClock();
     if (changed('area', JSON.stringify([d.game.boundary, d.game.home]))) drawArea();
@@ -627,7 +627,7 @@
     const scenes = [
       { title: 'Scan the code with your phone', sub: 'Open your camera, point it at the code, and tap the link. Then type your first name and pick your team.', dur: 9000,
         side: `<div class="tut-qr">${qr}<p>${esc(location.host)}</p></div>`,
-        screen: `<div class="tp-pad"><div class="tp-turkey">🦃</div><div class="tp-h">${esc(d.game.name)}</div><div class="tp-label">Your first name</div><div class="tp-input"><span id="tpName"></span><i class="tp-caret"></i></div><div class="tp-btn" id="tpNext">Next</div></div>`,
+        screen: `<div class="tp-pad"><div class="tp-turkey"><img src="/logo-mark.svg" alt="" style="width:1.2em"></div><div class="tp-h">${esc(d.game.name)}</div><div class="tp-label">Your first name</div><div class="tp-input"><span id="tpName"></span><i class="tp-caret"></i></div><div class="tp-btn" id="tpNext">Next</div></div>`,
         steps: [[700, () => type('#tpName', me, 160)], [2600, () => tap('#tpNext')], [3000, () => show(`<div class="tp-pad"><div class="tp-h">Hi ${esc(me)}!</div><p class="tp-muted">Pick your team.</p>${teams.slice(0, 4).map((t, i) => `<div class="tp-team" id="tpTeam${i}" style="background:${esc(t.color)}">${esc(t.name)}</div>`).join('')}</div>`)], [5000, () => tap('#tpTeam0')],
           [5500, () => show(`<div class="tp-pad tp-center"><div class="tp-turkey">📍</div><div class="tp-h">One more step</div><p class="tp-muted">Your phone asks to use your location. Tap <b>Allow</b>.</p><div class="tp-allow"><b>Allow location?</b><div><span>Don't Allow</span><span id="tpAllow">Allow</span></div></div></div>`)], [7500, () => tap('#tpAllow')]] },
 
@@ -635,7 +635,7 @@
         screen: `<div class="tp-lobby" style="background:${esc(t0.color)}"><div class="tp-badge" style="color:${esc(t0.color)}">${esc(t0.name[0])}</div><p>You're <b>${esc(me)}</b> on the <b>${esc(t0.name)}</b> team</p><div class="tp-h">Waiting for other players to join</div><div class="tp-chips" id="tpChips"></div></div>`,
         steps: [...sample.map((n, i) => [600 + i * 900, () => { const c = scr()?.querySelector('#tpChips'); if (c) { c.insertAdjacentHTML('beforeend', `<span class="tp-chip">${esc(n)}</span>`); Sound.tap(); } }]),
           ...[3, 2, 1].map((n, i) => [5000 + i * 900, () => { show(`<div class="tp-lobby tp-center" style="background:${esc(t0.color)}"><p>Get ready!</p><div class="tp-cd">${n}</div></div>`); Sound.ding(n === 1 ? 3 : 1); }]),
-          [7700, () => { show(`<div class="tp-lobby tp-center" style="background:${esc(t0.color)}"><div class="tp-cd go">GO!</div><p>Happy hunting 🦃</p></div>`); Sound.ding(3); }]] },
+          [7700, () => { show(`<div class="tp-lobby tp-center" style="background:${esc(t0.color)}"><div class="tp-cd go">GO!</div><p>Off you go!</p></div>`); Sound.ding(3); }]] },
 
       { title: 'The Photos tab', sub: 'Every photo to find is here. Tap Easy, Medium or Hard to see only those, and pick what to go after.', dur: 10000,
         screen: photosTab(0, first),
@@ -709,7 +709,7 @@
       await wait(sc.dur);
     }
     if (!alive()) return;
-    el.querySelector('.tut-stage').innerHTML = `<div class="tut-end"><div style="font-size:5em">🦃</div><h1>Happy hunting!</h1><p>Scan the code to join.</p></div>`;
+    el.querySelector('.tut-stage').innerHTML = `<div class="tut-end"><img src="/logo-mark.svg" alt="" style="width:5em"><h1>Off you go!</h1><p>Scan the code to join.</p></div>`;
     $('#tutDots').innerHTML = '';
     Sound.crash();
     await wait(4000);

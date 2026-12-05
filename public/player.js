@@ -45,7 +45,7 @@
     token: store.get('token'),
     data: null, view: 'photos', detail: null,
     // Photo list options, remembered on this phone.
-    filter: store.get('filter', 'todo'), diff: store.get('diff', 0), sort: store.get('sort', 'num'), dense: store.get('dense', false), shut: store.get('shut', []),
+    filter: store.get('filter', 'todo'), diff: store.get('diff', 0), dense: store.get('dense', null),
     fix: null, locDenied: false, offset: 0, sig: '', map: null, layers: null, seen: null,
   };
   if (store.get('big')) document.body.classList.add('big');
@@ -265,14 +265,14 @@
 
   // ---------- join ----------
   function hero(title, sub, turkey) {
-    return `<div class="join-title">${turkey ? '<div class="turkey">🦃</div>' : ''}<h1>${esc(title)}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div>`;
+    return `<div class="join-title">${turkey ? '<div class="turkey"><img src="/logo-mark.svg" alt="Skedaddle" width="56" height="56"></div>' : ''}<h1>${esc(title)}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div>`;
   }
 
   async function showJoin() {
     const app = $('#app');
     let info;
     try { info = await api('/api/game'); } catch (e) {
-      app.innerHTML = `<div class="screen stack">${hero('Photo Hunt', '', true)}<p class="note">Can't reach the game. Check your signal.</p><button class="btn-primary btn-big" onclick="location.reload()">Try again</button></div>`;
+      app.innerHTML = `<div class="screen stack">${hero('Skedaddle', '', true)}<p class="note">Can't reach the game. Check your signal.</p><button class="btn-primary btn-big" onclick="location.reload()">Try again</button></div>`;
       return;
     }
     if (info.game) setKind(info.game.kind);
@@ -583,7 +583,7 @@
     renderScreen();
     renderTop();
     const sig = JSON.stringify([S.data.finds.map((f) => [f.id, f.counted]), S.data.photos.map((p) => p.id + p.points + p.difficulty + (p.hint || '')),
-      S.data.teams.map((t) => [t.score, t.submitted, t.name, t.roster]), S.data.game.status, S.data.game.revealed, S.data.game.home, S.data.game.boundary, S.filter, S.diff, S.sort, S.dense, S.data.stars, S.locDenied, store.get('queue', []).length]);
+      S.data.teams.map((t) => [t.score, t.submitted, t.name, t.roster]), S.data.game.status, S.data.game.revealed, S.data.game.home, S.data.game.boundary, S.filter, S.diff, S.dense, S.data.stars, S.locDenied, store.get('queue', []).length]);
     if (!force && sig === S.sig) { if (S.view === 'map') updateMates(); return; }
     S.sig = sig;
     renderPhotos(); renderScores();
@@ -653,7 +653,7 @@
           </div>`;
         }).join('');
       html = `<div class="lob">
-        <div class="lob-top"><span class="lob-gn">🦃 ${esc(g.name)}</span>${statusBtn}${statusPop}</div>
+        <div class="lob-top"><span class="lob-gn">${esc(g.name)}</span>${statusBtn}${statusPop}</div>
         <div class="lob-hero">
           <h1>${waitTeams ? 'Waiting for the teams' : 'Waiting for everyone to join'}<span class="lob-dots"><i></i><i></i><i></i></span></h1>
           ${waitTeams ? '<p class="lob-you">The host is picking the teams.</p>' : ''}
@@ -666,7 +666,7 @@
       const n = Math.max(1, Math.ceil((g.started_at - t) / 1000));
       sig = ph + (ph === 'go' ? '' : n) + color;
       html = ph === 'go'
-        ? `<div class="cd"><div class="cd-n go">GO!</div><p>Happy hunting 🦃</p></div>`
+        ? `<div class="cd"><div class="cd-n go">GO!</div><p>Off you go!</p></div>`
         : `<div class="cd"><p>Get ready!</p><div class="cd-n" key="${n}">${n}</div></div>`;
       if (ph === 'go' && S.lastPh !== 'go' && navigator.vibrate) navigator.vibrate([150, 80, 300]);
     } else {
@@ -719,7 +719,7 @@
         text: 'When time is up, every team\'s pictures show up on your phone. Give your one vote to the best picture from another team. Each vote is a bonus point.' },
       { part: 1, title: 'Tap one, take the picture',
         art: `<div class="ta-phone ta-detail">${taPic('🤸', 28, 'wide')}<div class="ta-btn">📸 Take the picture</div></div>`,
-        text: 'Open one from the list and tap <b>📸 Take the picture</b>. <b>To find</b> has the ones left, and <b>Sent</b> has the ones your team sent. Tap <b>☆ Star</b> on one your team plans to do next.' },
+        text: 'Open one from the list and tap <b>📸 Take the picture</b>. <b>To find</b> has the ones left, and <b>Sent</b> has the ones your team sent. Tap <b>☆</b> on one your team plans to do next.' },
       { part: 1, title: 'Sent, or waiting for signal',
         art: `<div class="ta-two"><div class="ta-tile">${taPic('🐕', 120)}${taBadge(false, mate)}</div><div class="ta-tile">${taPic('🗿', 200)}${taBadge(true)}</div></div>`,
         text: '<b>✓ Sent</b> means it went through. <b>📶 Waiting for signal</b> means it\'s saved on your phone and will send by itself later. Tap <b>?</b> at the top to see this guide again.' },
@@ -746,7 +746,7 @@
         art: `<div class="ta-phone"><div class="ta-seg"><span class="on">To find · 9</span><span>Sent · 3</span></div>
           <div class="ta-chips"><span class="on">All</span>${[1, 2, 3].map((d) => `<span><i class="bullet d${d}">${'EMH'[d - 1]}</i>${DIFF[d]}</span>`).join('')}</div>
           <div class="ta-grid">${taPic('🏛️', 28)}${taPic('🌳', 120)}${taPic('🚒', 6)}</div>${taTabs('photos')}</div>`,
-        text: 'Tap a photo to see it big. Pinch to zoom in. <b>To find</b> has the ones left, and <b>Sent</b> has the ones your team sent. Think you know a spot? Tap <b>☆ Star</b> and your whole team sees it under <b>★</b>.' },
+        text: 'Tap a photo to see it big. Pinch to zoom in. <b>To find</b> has the ones left, and <b>Sent</b> has the ones your team sent. Think you know a spot? Tap <b>☆</b> and your whole team sees it under <b>★</b>.' },
       { part: 1, title: 'Found it? Take the picture',
         art: `<div class="ta-phone ta-detail">${taPic('🏛️', 28, 'wide')}<div class="ta-btn">📸 I found it! Take the picture</div><div class="ta-link">Send without a picture</div></div>`,
         text: 'Open the photo and tap <b>📸 I found it!</b> Take the picture, then hold still for a few seconds while the app checks where you are. Camera trouble? Tap <b>Send without a picture</b>.' },
@@ -939,59 +939,34 @@
     const done = byDiff.filter((p) => isSent(p.id)), todo = byDiff.filter((p) => !isSent(p.id));
     const starred = todo.filter((p) => isStar(p.id));
     let list = S.filter === 'todo' ? todo : S.filter === 'star' ? starred : done;
-    const grouped = S.sort !== 'num';
-    if (grouped) list = [...list].sort((a, b) => (S.sort === 'easy' ? a.difficulty - b.difficulty : b.difficulty - a.difficulty) || numOf(a.id) - numOf(b.id));
     const empty = S.filter === 'todo'
       ? (photos.length ? (S.diff ? `No ${DIFF[S.diff]} photos left. Nice!` : 'Your team sent them all!') : 'No photos yet.')
       : S.filter === 'star' ? 'No stars yet. Open a photo and tap ☆ when your team thinks it knows the spot.'
       : (S.diff ? `No ${DIFF[S.diff]} photos sent yet.` : 'Nothing sent yet. Get hunting!');
-    const grid = (items) => `<div class="grid ${S.dense ? 'dense' : ''}">${items.map(tile).join('')}</div>`;
-    let body;
-    if (!list.length) body = `<div class="empty">${empty}</div>`;
-    else if (grouped && !S.diff) {
-      // Folding sections, one per difficulty, so a long list isn't one endless scroll.
-      const order = S.sort === 'easy' ? [1, 2, 3] : [3, 2, 1];
-      body = order.map((d) => {
-        const items = list.filter((p) => p.difficulty === d);
-        if (!items.length) return '';
-        return `<details class="dsec" data-sec="${d}" ${S.shut.includes(d) ? '' : 'open'}><summary><span class="bullet d${d}">${'EMH'[d - 1]}</span>${DIFF[d]} <span class="count">${items.length}</span></summary>${grid(items)}</details>`;
-      }).join('');
-    } else body = grid(list);
+    // One look, sized to the list: long lists start on small tiles. The player can switch either way.
+    const dense = S.dense ?? photos.length > 24;
     el.innerHTML = `
       ${notes()}
       <div class="seg">
-        <button data-f="todo" class="${S.filter === 'todo' ? 'on' : ''}">To find · ${todo.length}</button>
-        ${revealed() ? '' : `<button data-f="star" class="${S.filter === 'star' ? 'on' : ''}">★ ${starred.length}</button>`}
-        <button data-f="done" class="${S.filter === 'done' ? 'on' : ''}">Sent · ${done.length}</button>
+        <button data-f="todo" class="${S.filter === 'todo' ? 'on' : ''}">To find ${todo.length}</button>
+        ${revealed() ? '' : `<button data-f="star" class="narrow ${S.filter === 'star' ? 'on' : ''}" aria-label="Starred by your team: ${starred.length}">★ ${starred.length}</button>`}
+        <button data-f="done" class="${S.filter === 'done' ? 'on' : ''}">Sent ${done.length}</button>
       </div>
       <div class="chips" role="group" aria-label="Difficulty">
         <button data-d="0" class="${!S.diff ? 'on' : ''}">All</button>
         ${[1, 2, 3].map((d) => `<button data-d="${d}" class="${S.diff === d ? 'on' : ''}"><span class="bullet d${d}">${'EMH'[d - 1]}</span>${DIFF[d]}</button>`).join('')}
+        <button id="denseBtn" class="icon" aria-pressed="${dense}" aria-label="${dense ? 'Show big tiles' : 'Show small tiles'}">${dense ? '▦' : '▤'}</button>
       </div>
-      <div class="list-tools">
-        <select id="sortSel" aria-label="Sort">
-          <option value="num" ${S.sort === 'num' ? 'selected' : ''}>By number</option>
-          <option value="easy" ${S.sort === 'easy' ? 'selected' : ''}>Easy first</option>
-          <option value="hard" ${S.sort === 'hard' ? 'selected' : ''}>Hard first</option>
-        </select>
-        <button class="btn-small" id="denseBtn" aria-pressed="${S.dense ? 'true' : 'false'}">${S.dense ? 'Big tiles' : 'Small tiles'}</button>
-        ${photos.length > 12 ? `<form id="jumpForm" class="jump"><input id="jumpNum" inputmode="numeric" pattern="[0-9]*" placeholder="Go to #" aria-label="Go to ${snap ? 'prompt' : 'photo'} number"></form>` : ''}
-      </div>
-      ${body}`;
+      ${photos.length > 30 ? `<form id="jumpForm" class="jump"><input id="jumpNum" inputmode="numeric" pattern="[0-9]*" placeholder="Go to a number, 1 to ${photos.length}" aria-label="Go to ${snap ? 'prompt' : 'photo'} number"></form>` : ''}
+      ${list.length ? `<div class="grid ${dense ? 'dense' : ''}">${list.map(tile).join('')}</div>` : `<div class="empty">${empty}</div>`}`;
     el.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { S.filter = b.dataset.f; store.set('filter', S.filter); renderAll(true); });
     el.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { S.diff = Number(b.dataset.d); store.set('diff', S.diff); renderAll(true); });
-    $('#sortSel').onchange = (e) => { S.sort = e.target.value; store.set('sort', S.sort); renderAll(true); };
-    $('#denseBtn').onclick = () => { S.dense = !S.dense; store.set('dense', S.dense); renderAll(true); };
-    el.querySelectorAll('details.dsec').forEach((dt) => dt.ontoggle = () => {
-      const d = Number(dt.dataset.sec);
-      S.shut = dt.open ? S.shut.filter((x) => x !== d) : [...new Set([...S.shut, d])];
-      store.set('shut', S.shut);
-    });
+    $('#denseBtn').onclick = () => { S.dense = !dense; store.set('dense', S.dense); renderAll(true); };
     const jf = $('#jumpForm');
     if (jf) jf.onsubmit = (e) => {
       e.preventDefault();
       const n = parseInt($('#jumpNum').value, 10), ph = photos[n - 1];
-      if (ph) openDetail(ph.id); else { $('#jumpNum').value = ''; $('#jumpNum').placeholder = `1 to ${photos.length}`; }
+      if (ph) openDetail(ph.id); else $('#jumpNum').value = '';
     };
     el.querySelectorAll('[data-photo]').forEach((b) => b.onclick = () => openDetail(b.dataset.photo));
   }
@@ -1033,7 +1008,7 @@
       <button class="btn-ghost" id="noPicBtn">Send without a picture</button>`;
     else action = `<div class="note info">${S.data.game.status === 'setup' ? 'You can send pictures once the game starts.' : 'The game is over.'}</div>`;
     el.innerHTML = `
-      <div class="detail-top"><button class="btn-small" id="backBtn">← Back</button><span class="grow"></span>${!f && !revealed() && S.data.me.team_id ? `<button class="btn-small star-btn ${isStar(p.id) ? 'on' : ''}" id="starBtn" aria-pressed="${isStar(p.id)}">${isStar(p.id) ? '★ Starred' : '☆ Star'}</button>` : ''}${diffTag(p.difficulty)}<b>${ptsText(p.points)}</b></div>
+      <div class="detail-top"><button class="btn-small" id="backBtn">← Back</button><span class="grow"></span>${!f && !revealed() && S.data.me.team_id ? `<button class="btn-small star-btn ${isStar(p.id) ? 'on' : ''}" id="starBtn" aria-pressed="${isStar(p.id)}" aria-label="${isStar(p.id) ? 'Take the star off' : 'Star this for your team'}">${isStar(p.id) ? '★' : '☆'}</button>` : ''}${diffTag(p.difficulty)}<b>${ptsText(p.points)}</b></div>
       ${f && f.proof ? `<div class="compare" id="compare">
           <figure><img src="${esc(p.image)}" alt="Photo ${numOf(p.id)}"><figcaption>The photo</figcaption></figure>
           <figure><img src="${esc(f.proof)}" alt="Your team's picture"><figcaption>Your team's picture${f.player_name ? ' · ' + esc(f.player_name) : ''}</figcaption></figure>

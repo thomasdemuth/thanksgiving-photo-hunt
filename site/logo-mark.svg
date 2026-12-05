@@ -1,7 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="SameSpot">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Skedaddle">
   <circle cx="50" cy="50" r="50" fill="#e8590c"/>
-  <g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="square" stroke-linejoin="miter">
-    <path d="M27 41V27h14"/><path d="M59 27h14v14"/><path d="M73 59v14H59"/><path d="M41 73H27V59"/>
-  </g>
-  <circle cx="50" cy="50" r="9" fill="#fff"/>
+  <g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M22 50h24"/><path d="M33 35h17"/><path d="M33 65h17"/></g>
+  <circle cx="66" cy="50" r="12" fill="#fff"/>
 </svg>
