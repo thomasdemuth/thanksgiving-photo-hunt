@@ -85,3 +85,7 @@ CREATE TABLE IF NOT EXISTS stars (
 CREATE TABLE IF NOT EXISTS payments (
   id TEXT PRIMARY KEY, host_id TEXT NOT NULL, kind TEXT NOT NULL, amount INTEGER, email TEXT, created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS hints (
+  game_id TEXT NOT NULL, team_id TEXT NOT NULL, photo_id TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL,
+  PRIMARY KEY (game_id, team_id, photo_id)
+);

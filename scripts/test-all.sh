@@ -6,6 +6,7 @@ node scripts/test-hosts.mjs "$BASE" | tail -1 || FAIL=1
 node scripts/test-autopilot.mjs "$BASE" | tail -1 || FAIL=1
 node scripts/test-snap.mjs "$BASE" | tail -1 || FAIL=1
 node scripts/test-stars.mjs "$BASE" | tail -1 || FAIL=1
+node scripts/test-trail.mjs "$BASE" | tail -1 || FAIL=1
 node scripts/test-passes.mjs "$BASE" | tail -1 || FAIL=1
 node scripts/seed.mjs "$BASE" "$PW" > /dev/null || FAIL=1
 for t in rules messages sets set-switch; do node scripts/test-$t.mjs "$BASE" "$PW" | tail -1 || FAIL=1; done

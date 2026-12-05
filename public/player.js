@@ -583,7 +583,7 @@
     renderScreen();
     renderTop();
     const sig = JSON.stringify([S.data.finds.map((f) => [f.id, f.counted]), S.data.photos.map((p) => p.id + p.points + p.difficulty + (p.hint || '')),
-      S.data.teams.map((t) => [t.score, t.submitted, t.name, t.roster]), S.data.game.status, S.data.game.revealed, S.data.game.home, S.data.game.boundary, S.filter, S.diff, S.dense, S.data.stars, S.locDenied, store.get('queue', []).length]);
+      S.data.teams.map((t) => [t.score, t.submitted, t.name, t.roster]), S.data.game.status, S.data.game.revealed, S.data.game.home, S.data.game.boundary, S.filter, S.diff, S.dense, S.data.trail, S.data.stars, S.locDenied, store.get('queue', []).length]);
     if (!force && sig === S.sig) { if (S.view === 'map') updateMates(); return; }
     S.sig = sig;
     renderPhotos(); renderScores();
@@ -707,6 +707,20 @@
     const mate = team?.members?.find((n) => n !== me) || 'Ava';
     const home = S.data?.game.home;
     const teams = (S.data?.teams || []).slice(0, 3);
+    if (S.kind === 'trail') return [
+      { part: 0, title: 'Follow the trail',
+        art: `<div class="ta-hunt">${taPic('🏛️', 28)}<span class="ta-arrow">→</span>${taPic('🌳', 120)}<span class="ta-arrow">→</span>${taPic('🏁', 6)}</div>`,
+        text: 'You play on a team. The app shows one photo of a spot nearby. Find it, stand where it was taken, and the next photo appears.' },
+      { part: 0, title: 'First team to the end wins',
+        art: `<div class="ta-end"><div class="ta-sign">0:00 left</div><span class="ta-arrow">→</span><span class="ta-big">🏆</span></div>`,
+        text: 'Every team gets the same photos in a different order. If nobody finishes before time is up, the team that found the most wins.' },
+      { part: 1, title: "Tap We're here",
+        art: `<div class="ta-phone ta-detail">${taPic('🏛️', 28, 'wide')}<div class="ta-btn">We're here</div><div class="ta-link">Stuck? Get a hint</div></div>`,
+        text: 'When you think you are standing on the spot, tap <b>We\'re here</b>. The app checks where you are and tells you straight away.' },
+      { part: 1, title: 'Hints cost time',
+        art: `<div class="ta-end"><span class="ta-big">💡</span><span class="ta-arrow">→</span><div class="ta-sign">+2:00</div></div>`,
+        text: 'Stuck? A hint tells you more, but it adds 2 minutes to your team\'s time. Tap <b>?</b> at the top to see this guide again.' },
+    ];
     if (S.kind === 'snap') return [
       { part: 0, title: 'Take the pictures on the list',
         art: `<div class="ta-hunt">${taPic('🤸', 28)}${taPic('🐕', 120)}${taPic('🗿', 200)}</div><div class="ta-cap"><span class="bullet" style="background:${esc(color)}">${esc((team?.name || '?')[0])}</span>Head out with your team</div>`,
@@ -840,13 +854,13 @@
     const top = $('#top');
     if (!top || !S.data) return;
     const t = myTeam();
-    const total = S.data.photos.length;
+    const total = S.data.trail ? S.data.trail.total : S.data.photos.length;
     const [ct, cc] = clockState();
     const sent = t?.submitted ?? 0;
     // Before the reveal the header only shows how many photos the team has submitted.
     const line = revealed()
       ? `<span><b>${t?.score ?? 0} pts</b> · ${rankText(S.data.teams.indexOf(t) + 1)} of ${S.data.teams.length} · ${t?.found ?? 0} counted</span>`
-      : `<span><b>${sent}</b> of ${total} sent</span>`;
+      : `<span><b>${sent}</b> of ${total} ${S.data.trail ? 'found' : 'sent'}</span>`;
     top.innerHTML = `
       <div class="top">
         <span class="team"><span class="bullet" style="background:${esc(t?.color)}">${esc((t?.name || '?')[0])}</span><span class="tn">${esc(t?.name)} team</span></span>
@@ -930,8 +944,43 @@
     try { await api('/api/star', { photo_id: pid, on }); } catch (e) { if (!e.handled) alert(e.message); }
   }
 
+  // Breadcrumbs: one photo at a time. Stand where it was taken and the next one appears.
+  function renderTrail(el) {
+    const tr = S.data.trail, g = S.data.game, live = g.status === 'live';
+    const p = S.data.photos.find((x) => x.id === tr.current);
+    const strip = `<div class="trail"><div class="trail-dots">${Array.from({ length: tr.total }, (_, i) => `<i class="${i < tr.done ? 'done' : i === tr.done ? 'now' : ''}"></i>`).join('')}</div><b>${Math.min(tr.done + 1, tr.total)} of ${tr.total}</b></div>`;
+    if (!tr.total) { el.innerHTML = `${notes()}<div class="empty">No photos yet.</div>`; return; }
+    if (!p) {
+      const ahead = S.data.teams.filter((t) => t.id !== S.data.me.team_id && t.submitted >= tr.total).length;
+      el.innerHTML = `${notes()}${strip.replace(/<b>.*<\/b>/, '<b>Done</b>')}
+        <div class="trail-end"><h1>You reached the end</h1><p>${ahead ? `${ahead} team${ahead > 1 ? 's' : ''} got there before you.` : 'You are the first team there.'}${tr.hints ? ` You took ${tr.hints} hint${tr.hints > 1 ? 's' : ''}.` : ''}</p>
+        <p class="muted">${g.home ? `Head back to ${esc(g.home.label)}.` : 'Head back to where you started.'} The results show when everyone is done or time is up.</p></div>`;
+      return;
+    }
+    el.innerHTML = `${notes()}${strip}
+      <img class="trail-photo" src="${esc(p.image)}" alt="The photo to find">
+      ${tr.hint ? `<div class="note info"><b>Hint:</b> ${esc(tr.hint)}</div>` : ''}
+      ${live ? `<button class="btn-primary btn-big" id="hereBtn">We're here</button>
+        ${tr.hint ? '' : '<button class="btn-ghost" id="hintBtn">Stuck? Get a hint (adds 2 minutes)</button>'}`
+        : `<div class="note info">${g.status === 'setup' ? 'The first photo unlocks when the game starts.' : 'The game is over.'}</div>`}`;
+    const hb = $('#hereBtn');
+    if (hb) hb.onclick = () => { S.warm = getFix(15000, 20); S.pending = { photo_id: p.id, replace: false }; checkIn(null); };
+    const hint = $('#hintBtn');
+    if (hint) hint.onclick = () => {
+      sheet(`<div class="emoji">💡</div><h2>Take a hint?</h2><p class="muted">It adds 2 minutes to your team's time.</p>
+        <button class="btn-primary btn-big" id="hintYes">Show the hint</button><button class="btn-big" data-close>Keep looking</button>`);
+      $('#hintYes').onclick = async () => {
+        sheet('<div class="spinner"></div><h2>Getting your hint…</h2>');
+        const fix = S.fix && Date.now() - S.fix.at < 90000 ? S.fix : await getFix(10000, 50).catch(() => null);
+        try { await api('/api/hint', { lat: fix?.lat, lng: fix?.lng }); $('#sheet')?.remove(); await poll(true); }
+        catch (e) { if (!e.handled) sheet(`<div class="emoji">😕</div><h2>${esc(e.message)}</h2><button class="btn-primary btn-big" data-close>OK</button>`); }
+      };
+    };
+  }
+
   function renderPhotos() {
     const el = $('#vPhotos');
+    if (S.data.trail && !revealed()) { renderTrail(el); return; }
     const photos = S.data.photos;
     const snap = S.data.game.kind === 'snap';
     if (S.filter === 'star' && revealed()) S.filter = 'todo';
@@ -1141,6 +1190,8 @@
     if (fromQueue) {
       const n = numOf(attempt.photo_id);
       if (r.result === 'submitted') toast('#00933c', `<b>Sent!</b> Photo #${n} went through.`);
+      else if (r.result === 'found' || r.result === 'finished') toast('#00933c', '<b>Found it!</b> That was the spot.');
+      else if (r.result === 'far') toast('#666', 'That was not the spot. Keep looking.');
       else if (r.result === 'already') toast('#666', `Photo #${n}: a teammate already sent this one.`);
       else if (r.result === 'ended') toast('#ee352e', `Photo #${n} arrived too late. The game is over.`);
       return;
@@ -1150,11 +1201,14 @@
       submitted: `<div class="emoji">📸</div><h1>Sent!</h1><p class="muted">${S.data.game.kind === 'snap' ? 'Your picture is in. Everyone votes on the pictures when time is up.' : "Your picture and location are in. You'll find out what counted when the results are revealed at the end."}</p>${back}`,
       already: `<div class="emoji">✅</div><h2>Your team already sent this one.</h2><p class="muted">Only one answer per team counts. Sending yours replaces your teammate's, even if theirs was right.</p>
         ${back}<button class="btn-big" id="replaceBtn">Send mine instead</button>`,
+      found: `<div class="emoji">📍</div><h1>That's the spot!</h1><p class="muted">${r.done} of ${r.total} found. Here comes the next one.</p><button class="btn-primary btn-big" data-close>Next photo</button>`,
+      finished: `<div class="emoji">🏁</div><h1>You reached the end!</h1><p class="muted">That was the last photo.</p><button class="btn-primary btn-big" data-close>OK</button>`,
+      far: `<div class="emoji">🧭</div><h2>Not here yet</h2><p class="muted">Stand right where the photo was taken, then try again.</p><button class="btn-primary btn-big" data-close>Keep looking</button>`,
       not_started: `<div class="emoji">⏰</div><h2>The game hasn't started yet.</h2><button class="btn-primary btn-big" data-close>OK</button>`,
       ended: `<div class="emoji">🏁</div><h2>The game is over.</h2><p class="muted">Head back to home base!</p><button class="btn-primary btn-big" data-close>OK</button>`,
     };
     sheet(msgs[r.result] || `<div class="emoji">😕</div><h2>Something went wrong. Please try again.</h2><button class="btn-primary btn-big" data-close>OK</button>`);
-    if (r.result === 'submitted') confetti();
+    if (r.result === 'submitted' || r.result === 'found' || r.result === 'finished') confetti();
     const rb = $('#replaceBtn');
     if (rb) rb.onclick = () => { sheet('<div class="spinner"></div><h2>Sending…</h2>'); send({ ...attempt, replace: 1 }); };
   }
@@ -1196,9 +1250,9 @@
       : '<div class="small muted">No players yet</div>';
     el.innerHTML = `
       ${winner ? `<div class="winner" style="background:${esc(winner.color)}"><h1>🏆 ${esc(winner.name)} team wins!</h1><p>${winner.score} points${S.data.teams[1]?.score === winner.score ? ' · tied, but got there first' : ''}</p></div>` : ''}
-      ${!show ? `<div class="note info notes">🤫 <b>Points are secret until the end.</b> ${g.status === 'ended' ? 'The results will be revealed at home base.' : 'For now you can see how many photos everyone has sent.'}</div>` : ''}
+      ${!show && S.data.trail ? '<div class="note info notes"><b>The race so far.</b> Each number is how many photos a team has found.</div>' : !show ? `<div class="note info notes">🤫 <b>Points are secret until the end.</b> ${g.status === 'ended' ? 'The results will be revealed at home base.' : 'For now you can see how many photos everyone has sent.'}</div>` : ''}
       <div class="card">
-        <h2>${show ? 'Final scores' : 'Photos sent'}</h2>
+        <h2>${show ? 'Final scores' : S.data.trail ? 'Photos found' : 'Photos sent'}</h2>
         ${S.data.teams.map((t, i) => `
           <div class="score-row ${t.id === S.data.me.team_id ? 'me' : ''}">
             ${show ? `<span class="rank">${i + 1}</span>` : ''}

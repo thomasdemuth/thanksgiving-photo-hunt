@@ -65,6 +65,7 @@
   const GAMES = [
     ['snap', 'Snap Judgment', 'A list of things to photograph. Works anywhere, no setup. Everyone votes on the pictures at the end.'],
     ['spot', 'Déjà View', 'You take photos around the neighborhood. Teams race to stand in the same spots.'],
+    ['trail', 'Breadcrumbs', 'Your photos, one at a time. Find a spot and the next one appears. First team to the end wins.'],
   ];
   const PACKS = [['friends', 'Friends'], ['family', 'Family'], ['icebreaker', 'Ice breaker'], ['teamday', 'Team day'], ['holiday', 'Holiday gathering'], ['date', 'Just two of you']];
   function newGame() {
@@ -118,7 +119,7 @@
       ${games.length ? `<div class="game-list">${games.map((g) => `
         <a class="card game-row" href="/${esc(g.code)}/host">
           <span class="game-code">${esc(g.code || '')}</span>
-          <span class="grow"><b>${esc(g.name)}</b><br><span class="small muted">${g.kind === 'snap' ? 'Snap Judgment' : 'Déjà View'} · ${STATUS[g.status] || g.status} · ${g.players} player${g.players === 1 ? '' : 's'}</span></span>
+          <span class="grow"><b>${esc(g.name)}</b><br><span class="small muted">${{ snap: 'Snap Judgment', trail: 'Breadcrumbs' }[g.kind] || 'Déjà View'} · ${STATUS[g.status] || g.status} · ${g.players} player${g.players === 1 ? '' : 's'}</span></span>
           <span aria-hidden="true">›</span>
         </a>`).join('')}</div>` : '<p class="muted">No games yet.</p>'}
       ${passCard()}
