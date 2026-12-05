@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS idx_messages_game ON messages(game_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_players_team ON players(team_id);
 CREATE TABLE IF NOT EXISTS hosts (
-  id TEXT PRIMARY KEY, email TEXT, created_at INTEGER NOT NULL
+  id TEXT PRIMARY KEY, email TEXT, pass_kind TEXT, pass_until INTEGER, created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_hosts_email ON hosts(email) WHERE email IS NOT NULL;
 CREATE TABLE IF NOT EXISTS host_sessions (
@@ -81,4 +81,7 @@ CREATE INDEX IF NOT EXISTS idx_votes_find ON votes(find_id);
 CREATE TABLE IF NOT EXISTS stars (
   game_id TEXT NOT NULL, team_id TEXT NOT NULL, photo_id TEXT NOT NULL, player_id TEXT, created_at INTEGER NOT NULL,
   PRIMARY KEY (game_id, team_id, photo_id)
+);
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY, host_id TEXT NOT NULL, kind TEXT NOT NULL, amount INTEGER, email TEXT, created_at INTEGER NOT NULL
 );

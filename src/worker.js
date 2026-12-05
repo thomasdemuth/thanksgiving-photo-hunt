@@ -65,6 +65,7 @@ export default {
     const url = new URL(request.url);
     try {
       if (url.pathname.startsWith('/img/')) return serveImage(env, url.pathname.slice(5));
+      if (url.pathname === '/api/stripe/webhook' && request.method === 'POST') return await stripeWebhook(request, env);
       if (url.pathname.startsWith('/api/auth/')) return await auth(request, env, url);
       if (url.pathname.startsWith('/api/admin/')) {
         const who = await adminFromRequest(env, request);
@@ -76,12 +77,20 @@ export default {
       const m = url.pathname.match(/^\/([bcdfghjkmnpqrstvwxz]{4})(?:\/(tv|host|map))?\/?$/i);
       const page = m ? ({ tv: '/tv', host: '/admin', map: '/area' }[m[2]] || '/') : null;
       if (m && env.ASSETS) return env.ASSETS.fetch(new Request(new URL(page, url.origin), request));
-      if (!env.ASSETS) return pageFromKV(env, page || url.pathname);
+      // The public site's front page. Without SITE set, / is the join page (the original one-game setup).
+      const home = env.SITE && url.pathname === '/' ? '/home' : null;
+      if (home && env.ASSETS) return env.ASSETS.fetch(new Request(new URL(home, url.origin), request));
+      if (!env.ASSETS) return pageFromKV(env, page || home || url.pathname);
       return new Response('Not found', { status: 404 });
     } catch (err) {
+      if (err.status === 413) return json({ error: err.message }, 413);
       console.error(err);
       return json({ error: 'Something went wrong on our end. Please try again.' }, 500);
     }
+  },
+  // Once a day (see triggers in the wrangler config).
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(cleanUp(env).then((r) => console.log('clean-up', JSON.stringify(r))));
   },
 };
 
@@ -157,7 +166,7 @@ async function sendEmail(env, to, subject, text) {
   return res.ok;
 }
 // Simple per-address limits, kept in memory (per server instance, so a brake, not a wall).
-const starts = new Map(), emails = new Map();
+const starts = new Map(), emails = new Map(), joins = new Map();
 function tooMany(map, ip, max, windowMs) {
   const f = map.get(ip);
   const cur = f && now() - f.at < windowMs ? { n: f.n + 1, at: f.at } : { n: 1, at: now() };
@@ -321,9 +330,96 @@ async function addPrompts(env, gameId, list) {
 
 async function putImage(env, file, prefix) {
   if (!file || typeof file === 'string') return null;
+  if (file.size > MAX_IMAGE_BYTES) throw Object.assign(new Error('That picture is too big. Try again.'), { status: 413 });
   const key = `${prefix}/${id()}.jpg`;
   await env.PHOTOS.put(key, await file.arrayBuffer(), { metadata: { type: file.type || 'image/jpeg' } });
   return key;
+}
+
+// ---------- limits and passes ----------
+// One person pays, everyone else joins free. A free game holds 8 players; a pass raises that to 50.
+const FREE_PLAYERS = 8, PASS_PLAYERS = 50, OWNER_PLAYERS = 300;
+const MAX_IMAGE_BYTES = 6 * 1024 * 1024, MAX_PHOTOS = 100;
+const PASSES = {
+  day: { name: 'Skedaddle day pass', cents: 2400, ms: 24 * 3600000 },
+  year: { name: 'Skedaddle year pass', cents: 5900, ms: 365 * 24 * 3600000 },
+};
+// How many players a game holds: the most generous of its hosts decides.
+async function playerCap(env, gameId) {
+  const rows = (await env.DB.prepare('SELECT gh.host_id, h.pass_until FROM game_hosts gh LEFT JOIN hosts h ON h.id = gh.host_id WHERE gh.game_id = ?').bind(gameId).all()).results;
+  if (!rows.length || rows.some((r) => r.host_id === 'owner')) return OWNER_PLAYERS; // the original one-game setup
+  return rows.some((r) => r.pass_until > now()) ? PASS_PLAYERS : FREE_PLAYERS;
+}
+async function grantPass(env, hostId, kind, paymentId, amount, email) {
+  const pass = PASSES[kind];
+  const host = pass && await env.DB.prepare('SELECT id, email, pass_kind, pass_until FROM hosts WHERE id = ?').bind(hostId).first();
+  if (!host) return false;
+  const first = await env.DB.prepare('INSERT OR IGNORE INTO payments (id, host_id, kind, amount, email, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(paymentId, hostId, kind, amount ?? null, email || null, now()).run();
+  if (!first.meta.changes) return true; // this payment was already counted
+  // A new pass starts when the current one runs out, so buying early never loses time.
+  const until = Math.max(now(), host.pass_until || 0) + pass.ms;
+  const keepYear = host.pass_kind === 'year' && host.pass_until > now();
+  await env.DB.prepare('UPDATE hosts SET pass_kind = ?, pass_until = ? WHERE id = ?').bind(keepYear ? 'year' : kind, until, hostId).run();
+  // Paying with an email is a way back to the pass if this browser is cleared.
+  const mail = String(email || '').trim().toLowerCase();
+  if (mail && !host.email) await env.DB.prepare('UPDATE hosts SET email = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM hosts WHERE email = ?)').bind(mail, hostId, mail).run();
+  return true;
+}
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+async function hmacHex(secret, text) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
+}
+// Stripe tells us a checkout was paid. The signature proves the message is from Stripe.
+async function stripeWebhook(request, env) {
+  if (!env.STRIPE_WEBHOOK_SECRET) return json({ error: 'Not set up' }, 503);
+  const body = await request.text();
+  const sig = Object.fromEntries((request.headers.get('stripe-signature') || '').split(',').map((kv) => kv.split('=')));
+  const fresh = Math.abs(now() / 1000 - Number(sig.t)) < 600;
+  if (!fresh || !sig.v1 || !(await sameSecret(sig.v1, await hmacHex(env.STRIPE_WEBHOOK_SECRET, `${sig.t}.${body}`)))) return json({ error: 'Bad signature' }, 400);
+  const ev = JSON.parse(body);
+  const o = ev.data?.object;
+  if (ev.type === 'checkout.session.completed' && o?.payment_status === 'paid' && o.metadata?.host_id) {
+    await grantPass(env, o.metadata.host_id, o.metadata.kind, o.id, o.amount_total, o.customer_details?.email);
+  }
+  return json({ received: true });
+}
+
+// ---------- clean-up (runs once a day) ----------
+// Locations go a day after a game ends; games, photos and pictures go after 30 days. The main
+// password's own games are left alone.
+const KEEP_LOCATIONS_MS = 24 * 3600000, KEEP_GAMES_MS = 30 * 24 * 3600000;
+async function cleanUp(env) {
+  const t = now(), out = { locations: 0, games: 0, images: 0 };
+  const notOwner = "EXISTS (SELECT 1 FROM game_hosts h WHERE h.game_id = g.id) AND NOT EXISTS (SELECT 1 FROM game_hosts h WHERE h.game_id = g.id AND h.host_id = 'owner')";
+  const done = (await env.DB.prepare(`SELECT g.id FROM games g WHERE ${notOwner} AND ((g.ends_at IS NOT NULL AND g.ends_at < ?) OR (g.ends_at IS NULL AND g.created_at < ?))
+      AND (EXISTS (SELECT 1 FROM pings p WHERE p.game_id = g.id) OR EXISTS (SELECT 1 FROM players p WHERE p.game_id = g.id AND p.last_lat IS NOT NULL)) LIMIT 50`)
+    .bind(t - KEEP_LOCATIONS_MS, t - 7 * 24 * 3600000).all()).results;
+  for (const g of done) {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM pings WHERE game_id = ?').bind(g.id),
+      env.DB.prepare('UPDATE players SET last_lat = NULL, last_lng = NULL, last_accuracy = NULL WHERE game_id = ?').bind(g.id),
+      env.DB.prepare('UPDATE finds SET lat = NULL, lng = NULL, accuracy_m = NULL WHERE game_id = ?').bind(g.id),
+    ]);
+    stateCache.delete(g.id); out.locations++;
+  }
+  const old = (await env.DB.prepare(`SELECT g.id FROM games g WHERE ${notOwner} AND COALESCE(g.ends_at, g.created_at) < ? LIMIT 10`).bind(t - KEEP_GAMES_MS).all()).results;
+  for (const g of old) {
+    const keys = (await env.DB.prepare('SELECT image_key AS k FROM photos WHERE game_id = ?1 UNION SELECT thumb_key FROM photos WHERE game_id = ?1 UNION SELECT proof_key FROM finds WHERE game_id = ?1 AND proof_key IS NOT NULL').bind(g.id).all()).results.map((r) => r.k);
+    await env.DB.batch([...['finds', 'pings', 'players', 'messages', 'photos', 'teams', 'game_hosts', 'votes', 'stars'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE game_id = ?`).bind(g.id)),
+      env.DB.prepare('DELETE FROM games WHERE id = ?').bind(g.id)]);
+    for (const k of keys) {
+      // A saved photo set or a copied game may still use the same picture.
+      const used = await env.DB.prepare('SELECT 1 FROM photos WHERE image_key = ?1 OR thumb_key = ?1 UNION ALL SELECT 1 FROM photo_set_items WHERE image_key = ?1 OR thumb_key = ?1 LIMIT 1').bind(k).first();
+      if (!used) { await env.PHOTOS.delete(k); out.images++; }
+    }
+    stateCache.delete(g.id); out.games++;
+  }
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM host_sessions WHERE expires_at < ?').bind(t),
+    env.DB.prepare('DELETE FROM host_login_tokens WHERE expires_at < ?').bind(t),
+  ]);
+  return out;
 }
 
 // The main password's newest game (not one made by another host). Only used where there's a main
@@ -613,6 +709,11 @@ async function player(request, env, url) {
     }
     const clean = String(name || '').trim().slice(0, 30);
     if (!clean) return json({ error: 'Please type your name.' }, 400);
+    const ip = request.headers.get('cf-connecting-ip') || 'local';
+    if (ip !== 'local' && tooMany(joins, ip, 80, 3600000)) return json({ error: 'Too many people joining from here. Try again in a bit.' }, 429);
+    const cap = await playerCap(env, game.id);
+    const here = (await env.DB.prepare('SELECT COUNT(*) AS n FROM players WHERE game_id = ? AND kicked_at IS NULL').bind(game.id).first()).n;
+    if (here >= cap) return json({ error: cap === FREE_PLAYERS ? `This game is full. Free games hold ${FREE_PLAYERS} players. The host can add a pass for up to ${PASS_PLAYERS}.` : `This game is full (${cap} players).`, full: true }, 403);
     let tid;
     if (game.random_teams) {
       // No picking: wait for the shuffle, or (if teams are already picked) join the smallest team.
@@ -856,7 +957,34 @@ async function admin(request, env, url, who) {
         (SELECT COUNT(*) FROM players p WHERE p.game_id = g.id AND p.kicked_at IS NULL) AS players,
         (SELECT COUNT(*) FROM photos ph WHERE ph.game_id = g.id) AS photos
       FROM games g ${who.owner ? '' : 'JOIN game_hosts h ON h.game_id = g.id AND h.host_id = ?'} ORDER BY g.created_at DESC LIMIT 100`).bind(...(who.owner ? [] : [who.hostId])).all()).results;
-    return json({ email: who.email || null, owner: !!who.owner, games: rows.map((g) => ({ ...g, status: effectiveStatus(g) })) });
+    const h = who.owner ? null : await env.DB.prepare('SELECT email, pass_kind, pass_until FROM hosts WHERE id = ?').bind(who.hostId).first();
+    return json({ email: h?.email || who.email || null, owner: !!who.owner, games: rows.map((g) => ({ ...g, status: effectiveStatus(g) })),
+      pass: h && h.pass_until > now() ? { kind: h.pass_kind, until: h.pass_until } : null,
+      limits: { free: FREE_PLAYERS, pass: PASS_PLAYERS }, prices: { day: PASSES.day.cents, year: PASSES.year.cents }, sales: !!env.STRIPE_SECRET_KEY });
+  }
+
+  if (path === '/whoami') return json({ host_id: who.hostId, email: who.email || null });
+
+  // Test servers only: run the daily clean-up now.
+  if (path === '/cleanup' && method === 'POST' && env.DEV_LINKS) return json(await cleanUp(env));
+
+  // Buy a pass: we make a Stripe checkout page and send the host there. The pass is added when Stripe says it's paid.
+  if (path === '/checkout' && method === 'POST') {
+    const { kind } = await request.json().catch(() => ({}));
+    const pass = PASSES[kind];
+    if (!pass || who.owner) return json({ error: 'Pick a day pass or a year pass.' }, 400);
+    if (!env.STRIPE_SECRET_KEY) return json({ error: 'Passes are not on sale yet.' }, 503);
+    const form = new URLSearchParams({
+      mode: 'payment', 'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': 'usd',
+      'line_items[0][price_data][unit_amount]': String(pass.cents), 'line_items[0][price_data][product_data][name]': pass.name,
+      'metadata[host_id]': who.hostId, 'metadata[kind]': kind, client_reference_id: who.hostId,
+      success_url: `${url.origin}/host?paid=1`, cancel_url: `${url.origin}/host`,
+    });
+    if (who.email) form.set('customer_email', who.email);
+    const r = await fetch('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'content-type': 'application/x-www-form-urlencoded' }, body: form });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.url) { console.error('stripe', r.status, JSON.stringify(data.error || {})); return json({ error: 'The checkout could not open. Please try again.' }, 502); }
+    return json({ url: data.url });
   }
 
   const game = await hostGame(env, request, url, who);
@@ -1042,6 +1170,8 @@ async function admin(request, env, url, who) {
 
   if (parts[0] === 'photos') {
     if (method === 'POST') {
+      const have = (await env.DB.prepare('SELECT COUNT(*) AS n FROM photos WHERE game_id = ?').bind(game.id).first()).n;
+      if (have >= MAX_PHOTOS && !who.owner) return json({ error: `A game holds up to ${MAX_PHOTOS} photos.` }, 400);
       const form = await request.formData();
       const imageKey = await putImage(env, form.get('image'), 'photo');
       const thumbKey = await putImage(env, form.get('thumb'), 'thumb');

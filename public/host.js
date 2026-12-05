@@ -31,7 +31,7 @@
         <h2>Made games before?</h2>
         ${emailForm('Email me a sign-in link')}
       </div>
-      <a class="btn btn-big" href="/">Join a game with a code</a>`);
+      <a class="btn btn-big" href="/">Back to the front page</a>`);
     $('#newBtn').onclick = newGame;
     wireEmail();
   }
@@ -93,6 +93,20 @@
     };
   }
 
+  // Free games hold 8 players. One person buys a pass and everyone else still joins free.
+  const money = (cents) => '$' + (cents % 100 ? (cents / 100).toFixed(2) : cents / 100);
+  const dayText = (t) => new Date(t).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  function passCard() {
+    const d = H.d;
+    if (d.owner) return '';
+    if (d.pass) return `<div class="card stack"><h2>${d.pass.kind === 'year' ? 'Year pass' : 'Day pass'}</h2>
+      <p class="small">Your games hold up to ${d.limits.pass} players until ${d.pass.kind === 'year' ? dayText(d.pass.until) : new Date(d.pass.until).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</p></div>`;
+    return `<div class="card stack"><h2>Playing with more than ${d.limits.free}?</h2>
+      <p class="small">Free games hold ${d.limits.free} players. A pass raises that to ${d.limits.pass}. You pay once and everyone else joins free.</p>
+      ${d.sales ? `<div class="row"><button class="btn-big grow" data-buy="day">Day pass · ${money(d.prices.day)}</button><button class="btn-big grow" data-buy="year">Year pass · ${money(d.prices.year)}</button></div>
+      <p class="small muted" id="buyMsg" role="status"></p>` : '<p class="small muted">Passes go on sale soon.</p>'}</div>`;
+  }
+
   async function home(note) {
     try { H.d = await call('/admin/games'); }
     catch (err) { if (err.status === 401) { setToken(null); return welcome(); } return page(`<p class="note">${esc(err.message)}</p><button class="btn-big" onclick="location.reload()">Try again</button>`); }
@@ -107,6 +121,7 @@
           <span class="grow"><b>${esc(g.name)}</b><br><span class="small muted">${g.kind === 'snap' ? 'Snap Judgment' : 'Déjà View'} · ${STATUS[g.status] || g.status} · ${g.players} player${g.players === 1 ? '' : 's'}</span></span>
           <span aria-hidden="true">›</span>
         </a>`).join('')}</div>` : '<p class="muted">No games yet.</p>'}
+      ${passCard()}
       <div class="card stack">
         ${H.d.email
           ? `<p>Signed in as <b>${esc(H.d.email)}</b>.</p><button class="btn-small" id="outBtn">Sign out</button>`
@@ -114,9 +129,16 @@
       </div>`);
     $('#newBtn').onclick = newGame;
     wireEmail();
+    document.querySelectorAll('[data-buy]').forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { location.href = (await call('/admin/checkout', 'POST', { kind: b.dataset.buy })).url; }
+      catch (err) { $('#buyMsg').textContent = err.message; b.disabled = false; }
+    });
     if ($('#outBtn')) $('#outBtn').onclick = async () => { try { await call('/admin/logout', 'POST'); } catch { /* signed out either way */ } setToken(null); welcome(); };
   }
 
   const link = new URLSearchParams(location.hash.slice(1)).get('signin');
-  if (link) useLink(link); else if (H.token) home(); else welcome();
+  const paid = new URLSearchParams(location.search).has('paid');
+  if (paid) history.replaceState(null, '', location.pathname);
+  if (link) useLink(link); else if (H.token) home(paid ? 'Thanks. Your pass is on its way; refresh in a moment if you don\'t see it below.' : ''); else welcome();
 })();

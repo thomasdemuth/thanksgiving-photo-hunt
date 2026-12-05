@@ -1,0 +1,19 @@
+name: Tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Start a local server with an empty database
+        run: |
+          printf 'ADMIN_PASSWORD=testpw\nDEV_LINKS=1\nSTRIPE_WEBHOOK_SECRET=whsec_test\n' > .dev.vars
+          npx wrangler d1 execute photo-hunt-db --local --file=schema.sql
+          npx wrangler dev --port 8787 > dev.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8787/api/game > /dev/null && break; sleep 1; done
+      - run: npm test
+      - if: failure()
+        run: cat dev.log

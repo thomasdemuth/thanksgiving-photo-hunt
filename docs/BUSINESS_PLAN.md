@@ -87,7 +87,7 @@ You asked me to keep looking. With the new positioning, the name should be an um
 
 ## 4. Logo and brand
 
-**Status.** The logo in `brand/` was drawn for the name SameSpot. If the umbrella name changes, that mark (viewfinder brackets around a dot) becomes the icon for the Same Spot game, and the umbrella brand gets its own wordmark in the same style once you pick the name. Colors, type, look and voice below stay as they are either way. Each of the five games gets one icon in the same disc shape, in its own color, like lines on a transit map.
+**Status.** The Skedaddle mark is in `brand/`: an orange disc with a dot (a player) and three lines (how fast they left). It is a draft; `brand/brand-board.html` shows it with the colors, type and voice.
 
 One principle to add to the brand: **look up.** The games should need the phone for a few seconds at a time. Big type, one action per screen, then the phone goes back in a pocket. The product is the place and the people; say so in the marketing.
 
@@ -271,7 +271,7 @@ Sizes: S is under a day of agent work, M is one to two days, L is three to five.
 
 ## 10. Website
 
-A draft of the home page is at `site/index.html`. It was written for version 1 (the SameSpot name, one game, the old prices) and will be redone once the name is chosen; treat it as a look at the visual style.
+The home page is built: `public/home.html`, with `public/privacy.html` and `public/terms.html` (both drafts, not reviewed by a lawyer). Screenshots are in `docs/home-mobile.png` and `docs/home-desktop.png`.
 
 **Structure.** One domain. Marketing pages are static files served by the same Worker; a game is at `/KQRT`, your account at `/me`.
 
@@ -505,7 +505,7 @@ What gets measured:
 
 This is the second and last round. Each has the default I will use.
 
-1. **Name.** Default: Gallivant, on `gallivant.games`.
+1. **Name.** Decided: Skedaddle, on `skedaddle.games`. Check the Saddle Skedaddle class 041 registration before buying.
 2. **Positioning.** Default: "party games for outside", aimed at friends and families, sold through separate front doors to companies and operators.
 3. **The five games.** Default: Same Spot, Snap List, Trail, Hide and Seek, Turf, built in that order.
 4. **Prices.** Default: the table in section 8.

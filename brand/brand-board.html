@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SameSpot brand board</title>
+<title>Skedaddle brand board</title>
 <link rel="icon" href="logo-mark.svg">
 <style>
   :root { --orange:#e8590c; --ink:#111; --paper:#f7f5f0; --line:#d6d6d6; --muted:#666; }
@@ -23,12 +23,14 @@
   .sw i { display:block; height:84px; }
   .sw div { padding:10px 12px; font-size:.875rem; }
   .sw b { display:block; }
-  .teams { display:flex; flex-wrap:wrap; gap:10px; }
-  .teams span { display:inline-flex; align-items:center; justify-content:center; width:54px; height:54px; border-radius:50%; color:#fff; font-weight:800; }
+  .teams { display:flex; flex-wrap:wrap; gap:14px 22px; }
+  .teams div { font-size:.8125rem; color:var(--muted); text-align:center; }
+  .teams b { display:block; color:var(--ink); margin-top:6px; }
+  .teams span { display:flex; margin:0 auto; align-items:center; justify-content:center; width:54px; height:54px; border-radius:50%; color:#fff; font-weight:800; }
   .type .d { font-size:2rem; font-weight:800; line-height:1.1; letter-spacing:-.02em; }
   .type .t { font-size:1.375rem; font-weight:700; }
   .type .s { font-size:.875rem; color:var(--muted); }
-  .btn { display:inline-block; background:var(--orange); color:#fff; font-weight:700; padding:14px 22px; border-radius:6px; }
+  .btn { display:inline-block; background:var(--ink); color:#fff; font-weight:700; padding:12px 22px; border-radius:6px; border:2px solid var(--ink); }
   .btn.ghost { background:#fff; color:var(--ink); border:2px solid var(--ink); }
   .og { aspect-ratio:1200/630; background:var(--ink); color:#fff; border-radius:6px; padding:6%; display:flex; flex-direction:column; justify-content:space-between; }
   .og img { width:38%; }
@@ -37,23 +39,24 @@
   .icons { display:flex; gap:20px; align-items:flex-end; flex-wrap:wrap; }
   .icons img { border-radius:22%; }
   .icons .fav { border-radius:0; }
+  img { max-width:100%; height:auto; }
   ul { margin:0; padding-left:1.1em; max-width:62ch; }
   .two { display:grid; gap:24px; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); }
 </style>
 </head>
 <body>
 <main>
-  <h1>SameSpot brand board</h1>
-  <p>Find the spot. Match the shot.</p>
+  <h1>Skedaddle brand board</h1>
+  <p>Party games for outside.</p>
 
   <h2>Logo</h2>
-  <div class="grid">
-    <div class="tile"><img src="logo-lockup.svg" alt="SameSpot lockup" width="300"><small>Lockup on white</small></div>
-    <div class="tile dark"><img src="logo-lockup-reverse.svg" alt="SameSpot lockup, reversed" width="300"><small>Reversed, for the TV</small></div>
-    <div class="tile"><img src="logo-mark.svg" alt="SameSpot mark" width="110"><small>Mark</small></div>
-    <div class="tile orange"><img src="logo-mark-ink.svg" alt="SameSpot mark, ink" width="110"><small>Ink mark on orange</small></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(200px, 1fr))">
+    <div class="tile"><img src="logo-lockup.svg" alt="Skedaddle lockup" width="300"><small>Lockup on white</small></div>
+    <div class="tile dark"><img src="logo-lockup-reverse.svg" alt="Skedaddle lockup, reversed" width="300"><small>Reversed, for the TV</small></div>
+    <div class="tile"><img src="logo-mark.svg" alt="Skedaddle mark" width="110"><small>Mark</small></div>
+    <div class="tile orange"><img src="logo-mark-ink.svg" alt="Skedaddle mark, ink" width="110"><small>Ink mark on orange</small></div>
   </div>
-  <p style="margin-top:14px">The brackets are a camera viewfinder. The dot is the spot you stand on. The disc matches the subway-sign bullets the app already uses.</p>
+  <p style="margin-top:14px">The dot is a player. The lines are how fast they left. The disc matches the subway-sign bullets the app already uses for teams.</p>
 
   <h2>Icons</h2>
   <div class="icons">
@@ -65,7 +68,7 @@
 
   <h2>Color</h2>
   <div class="grid" style="grid-template-columns:repeat(auto-fit, minmax(150px, 1fr))">
-    <div class="sw"><i style="background:#e8590c"></i><div><b>Spot orange</b>#e8590c</div></div>
+    <div class="sw"><i style="background:#e8590c"></i><div><b>Orange</b>#e8590c, accent only</div></div>
     <div class="sw"><i style="background:#111"></i><div><b>Ink</b>#111111</div></div>
     <div class="sw"><i style="background:#f7f5f0"></i><div><b>Paper</b>#f7f5f0</div></div>
     <div class="sw"><i style="background:#fff"></i><div><b>White</b>#ffffff</div></div>
@@ -75,21 +78,28 @@
 
   <h2>Team colors (teams only)</h2>
   <div class="teams">
-    <span style="background:#ee352e">R</span><span style="background:#0039a6">B</span><span style="background:#00933c">G</span><span style="background:#f59f00">A</span>
-    <span style="background:#6f42c1">P</span><span style="background:#d4a106">Y</span><span style="background:#0f8b8d">T</span><span style="background:#d63384">K</span>
+    <div><span style="background:#ee352e">R</span><b>Red</b>#ee352e</div>
+    <div><span style="background:#0039a6">B</span><b>Blue</b>#0039a6</div>
+    <div><span style="background:#00933c">G</span><b>Green</b>#00933c</div>
+    <div><span style="background:#f59f00">A</span><b>Amber</b>#f59f00</div>
+    <div><span style="background:#6f42c1">P</span><b>Purple</b>#6f42c1</div>
+    <div><span style="background:#d4a106">Y</span><b>Yellow</b>#d4a106</div>
+    <div><span style="background:#0f8b8d">T</span><b>Teal</b>#0f8b8d</div>
+    <div><span style="background:#d63384">K</span><b>Pink</b>#d63384</div>
   </div>
 
   <div class="two">
     <div>
-      <h2>Type: Helvetica Neue, four sizes</h2>
+      <h2>Type: Helvetica Neue, weights 400, 700, 800</h2>
       <div class="type">
-        <p class="d">Find the spot.</p>
+        <p class="d">Get everyone out the door.</p>
         <p class="t">Red team found something</p>
-        <p>You take the photos. They race to stand in the same spots.</p>
+        <p>You start a game. Your friends join on their phones. Teams race around outside for about an hour.</p>
         <p class="s">No app to install. Free for up to 8 players.</p>
       </div>
       <h2>Buttons</h2>
-      <span class="btn">Start a free hunt</span> &nbsp; <span class="btn ghost">Watch a demo</span>
+      <span class="btn">Start a game</span> &nbsp; <span class="btn ghost">Join</span>
+      <p class="type" style="margin-top:12px"><span class="s">6px radius, 2px ink border. Flat. No gradients, no shadows.</span></p>
     </div>
     <div>
       <h2>Voice</h2>
@@ -98,13 +108,16 @@
         <li>Written for a ten-year-old and a grandparent at once.</li>
         <li>"Sent", not "Submission received".</li>
         <li>"You're outside the game area", not "Geofence violation".</li>
-        <li>No exclamation marks, except at the reveal.</li>
+        <li>No exclamation marks. No puffery. No em dashes.</li>
       </ul>
       <h2>Words we use</h2>
       <ul>
-        <li><b>Hunt</b>: one game. <b>Host</b>: the person running it.</li>
-        <li><b>Spot</b>: a photo to find. <b>Find</b>: what a team sends back.</li>
-        <li><b>The reveal</b>: the ending. <b>The TV</b>: the big screen.</li>
+        <li><b>Game</b>: one round of play, about an hour.</li>
+        <li><b>Host</b>: the person who starts it.</li>
+        <li><b>Team</b>: the people you play with.</li>
+        <li><b>Code</b>: the 4 letters you type to join.</li>
+        <li><b>The reveal</b>: the ending, when the results are shown.</li>
+        <li><b>The TV</b>: the big screen with the scoreboard.</li>
       </ul>
     </div>
   </div>
@@ -112,7 +125,7 @@
   <h2>Share card (1200 × 630)</h2>
   <div class="og" style="max-width:640px">
     <img src="logo-lockup-reverse.svg" alt="">
-    <b>Find the spot.<br><em>Match the shot.</em></b>
+    <b>Party games<br><em>for outside.</em></b>
   </div>
 </main>
 </body>

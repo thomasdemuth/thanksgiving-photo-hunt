@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skedaddle. Party games for outside.</title>
+<meta name="description" content="Party games for outside. One person starts a game, friends join on their phones with a 4-letter code, and teams race around outdoors for about an hour. No app to install. Free for up to 8 players.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skedaddle">
+<meta property="og:title" content="Skedaddle. Party games for outside.">
+<meta property="og:description" content="Start a game, share a 4-letter code, and send your friends running. No app to install. Free for up to 8 players.">
+<meta property="og:url" content="https://skedaddle.games/">
+<meta name="theme-color" content="#f7f5f0">
+<link rel="icon" href="/logo-mark.svg">
+<style>
+  :root { --orange:#e8590c; --ink:#111; --paper:#f7f5f0; --white:#fff; --line:#d6d6d6; --muted:#666; --radius:6px; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:400 17px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  img, svg { display:block; max-width:100%; }
+  a { color:var(--ink); }
+  h1, h2, h3, p, ul, ol, dl, dd { margin:0; }
+  ul, ol { padding:0; list-style:none; }
+  :focus-visible { outline:3px solid var(--orange); outline-offset:2px; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 20px; }
+  .skip { position:absolute; left:-9999px; }
+  .skip:focus { left:12px; top:12px; background:var(--white); padding:10px 14px; border:2px solid var(--ink); border-radius:var(--radius); z-index:10; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+  /* Buttons */
+  .btn { font:inherit; font-weight:700; min-height:52px; padding:10px 20px; border-radius:var(--radius); border:2px solid var(--ink);
+    background:var(--white); color:var(--ink); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-decoration:none; text-align:center; }
+  .btn-primary { background:var(--ink); color:var(--white); }
+  .btn:hover { background:var(--paper); }
+  .btn-primary:hover { background:#333; }
+  .btn-small { min-height:44px; padding:6px 16px; font-size:.9375rem; }
+  .btn-block { width:100%; }
+
+  /* Top bar */
+  .top { background:var(--white); border-bottom:1px solid var(--line); }
+  .top .wrap { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:64px; }
+  .lockup { display:inline-flex; align-items:center; gap:9px; text-decoration:none; font-weight:800; font-size:1.5rem; letter-spacing:-.04em; line-height:1; }
+  .lockup img { width:34px; height:34px; }
+
+  /* Hero */
+  .hero { padding:40px 0 48px; }
+  .hero-grid { display:grid; gap:32px; }
+  .eyebrow { font-size:.875rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:12px; }
+  h1 { font-size:2.75rem; font-weight:800; line-height:1; letter-spacing:-.035em; }
+  h1 span { color:var(--orange); }
+  .lede { font-size:1.1875rem; line-height:1.45; margin-top:16px; max-width:34ch; }
+  .hero a.btn-primary { margin-top:24px; }
+  .hero-note { font-size:.875rem; color:var(--muted); margin-top:12px; }
+  .join { background:var(--white); border:2px solid var(--ink); border-radius:var(--radius); padding:20px; }
+  .join h2 { font-size:1.375rem; font-weight:700; line-height:1.15; }
+  .join p { color:var(--muted); font-size:.9375rem; margin-top:4px; }
+  .join label { display:block; font-weight:700; margin:16px 0 6px; }
+  .join-row { display:flex; gap:10px; }
+  .join input { font:inherit; font-weight:800; font-size:1.625rem; letter-spacing:.22em; text-transform:uppercase; text-align:center;
+    min-height:56px; width:100%; min-width:0; flex:1; padding:4px 4px 4px 12px; border:2px solid var(--ink); border-radius:var(--radius); background:var(--paper); color:var(--ink); }
+  .join input::placeholder { color:#b3b0a8; }
+  .join input:focus { outline:3px solid var(--orange); outline-offset:2px; }
+  .join .btn { min-height:56px; flex:none; }
+  .join-error { color:#b3261e; font-weight:700; font-size:.9375rem; margin-top:8px; min-height:1.5em; }
+
+  /* Strip */
+  .strip { background:var(--ink); color:var(--white); }
+  .strip ul { display:grid; gap:0; }
+  .strip li { padding:14px 0; font-weight:700; display:flex; align-items:center; gap:12px; border-top:1px solid #333; }
+  .strip li:first-child { border-top:0; }
+  .strip li::before { content:""; width:12px; height:12px; border-radius:50%; background:var(--orange); flex:none; }
+
+  /* Sections */
+  section { padding:48px 0; }
+  .alt { background:var(--white); border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .label { font-size:.875rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:8px; }
+  h2.big { font-size:2rem; font-weight:800; line-height:1.08; letter-spacing:-.025em; max-width:20ch; }
+  .sub { margin-top:10px; max-width:52ch; color:#333; }
+  .grid { display:grid; gap:16px; margin-top:28px; }
+
+  /* Steps */
+  .step { display:flex; gap:16px; align-items:flex-start; }
+  .num { flex:none; width:44px; height:44px; border-radius:50%; background:var(--orange); color:var(--white); font-weight:800; font-size:1.375rem;
+    display:flex; align-items:center; justify-content:center; line-height:1; }
+  .step h3 { font-size:1.375rem; font-weight:700; line-height:1.2; margin-top:6px; }
+  .step p { margin-top:6px; }
+
+  /* Game cards */
+  .card { background:var(--white); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; display:flex; flex-direction:column; }
+  .card .art { background:var(--ink); padding:24px; display:flex; justify-content:center; }
+  .card .art svg { width:100%; max-width:300px; height:auto; }
+  .card .body { padding:20px; }
+  .card h3 { font-size:1.625rem; font-weight:800; letter-spacing:-.02em; line-height:1.1; }
+  .card .how { margin-top:10px; }
+  .facts { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; font-size:.9375rem; color:#333; }
+  .facts li { padding:3px 0 3px 20px; position:relative; }
+  .facts li::before { content:""; position:absolute; left:0; top:.72em; width:8px; height:8px; border-radius:50%; background:var(--orange); }
+  .more { margin-top:16px; color:var(--muted); }
+
+  /* Good for */
+  .uses { grid-template-columns:1fr; }
+  .use { border-top:3px solid var(--ink); padding-top:12px; }
+  .use h3 { font-size:1.1875rem; font-weight:700; line-height:1.2; }
+  .use p { margin-top:4px; color:#333; }
+
+  /* Pricing */
+  .tier { background:var(--white); border:1px solid var(--line); border-radius:var(--radius); padding:20px; display:flex; flex-direction:column; }
+  .tier.pick { border:2px solid var(--ink); }
+  .tier h3 { font-size:1.1875rem; font-weight:700; }
+  .price { font-size:2.75rem; font-weight:800; letter-spacing:-.03em; line-height:1; margin-top:8px; }
+  .per { color:var(--muted); font-size:.9375rem; margin-top:6px; }
+  .tier ul { margin:16px 0 20px; border-top:1px solid var(--line); }
+  .tier li { padding:9px 0; border-bottom:1px solid var(--line); }
+  .tier .btn { margin-top:auto; }
+  .fine { margin-top:16px; color:#333; max-width:60ch; }
+
+  /* FAQ */
+  .faq { margin-top:24px; border-top:2px solid var(--ink); max-width:760px; }
+  .faq div { padding:16px 0; border-bottom:1px solid var(--line); }
+  .faq dt { font-weight:700; font-size:1.1875rem; line-height:1.25; }
+  .faq dd { margin-top:4px; color:#333; }
+
+  /* Closing */
+  .close { background:var(--orange); color:var(--ink); text-align:left; }
+  .close h2 { font-size:2.25rem; font-weight:800; letter-spacing:-.03em; line-height:1.02; }
+  .close p { margin-top:8px; font-weight:700; }
+  .close .btn { margin-top:20px; }
+
+  /* Footer */
+  footer { background:var(--ink); color:var(--white); padding:32px 0 40px; font-size:.9375rem; }
+  footer a { color:var(--white); }
+  footer .lockup { color:var(--white); font-size:1.375rem; }
+  footer .lockup img { width:30px; height:30px; }
+  .foot { display:grid; gap:18px; }
+  .foot ul { display:flex; flex-wrap:wrap; gap:6px 22px; }
+  .foot a:not(.lockup) { display:inline-block; padding:6px 0; }
+  .foot small { color:#bbb; font-size:.875rem; }
+
+  @media (min-width:600px) {
+    .strip ul { grid-template-columns:repeat(3, 1fr); gap:24px; }
+    .strip li { border-top:0; }
+    .uses { grid-template-columns:1fr 1fr; gap:24px; }
+    .games { grid-template-columns:1fr 1fr; }
+  }
+  @media (min-width:860px) {
+    .wrap { padding:0 32px; }
+    .hero { padding:72px 0 80px; }
+    .hero-grid { grid-template-columns:1.25fr .9fr; gap:56px; align-items:center; }
+    h1 { font-size:4.75rem; }
+    .lede { font-size:1.375rem; }
+    .join { padding:28px; }
+    section { padding:72px 0; }
+    h2.big { font-size:2.75rem; }
+    .steps { grid-template-columns:repeat(3, 1fr); gap:32px; }
+    .step { flex-direction:column; gap:10px; }
+    .uses { grid-template-columns:repeat(4, 1fr); }
+    .tiers { grid-template-columns:repeat(3, 1fr); }
+    .card .body { padding:24px; }
+    .close h2 { font-size:3.25rem; }
+    .foot { grid-template-columns:1fr auto; align-items:center; }
+    .foot small { grid-column:1 / -1; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="lockup" href="/" aria-label="Skedaddle home"><img src="/logo-mark.svg" alt="" width="34" height="34"><span>Skedaddle</span></a>
+    <a class="btn btn-small" href="/host">Host a game</a>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow">Party games for outside</p>
+        <h1>Get everyone <span>out the door.</span></h1>
+        <p class="lede">You start a game, your friends join on their phones, and teams race around outside for about an hour.</p>
+        <a class="btn btn-primary" href="/host">Start a game</a>
+        <p class="hero-note">Free for up to 8 players. No app to install.</p>
+      </div>
+      <form class="join" id="join" action="/" novalidate>
+        <h2>Got a code?</h2>
+        <p>Type the 4 letters your host gave you.</p>
+        <label for="code">Game code</label>
+        <div class="join-row">
+          <input id="code" name="code" type="text" inputmode="text" maxlength="4" pattern="[A-Za-z]{4}" placeholder="ABCD"
+                 autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-describedby="join-error" required>
+          <button class="btn btn-primary" type="submit">Join</button>
+        </div>
+        <p class="join-error" id="join-error" role="alert"></p>
+      </form>
+    </div>
+  </div>
+
+  <div class="strip">
+    <div class="wrap">
+      <ul>
+        <li>Nothing to install</li>
+        <li>Players need no account</li>
+        <li>One person pays, or nobody does</li>
+      </ul>
+    </div>
+  </div>
+
+  <section class="alt" id="how" aria-labelledby="how-h">
+    <div class="wrap">
+      <p class="label">How it works</p>
+      <h2 class="big" id="how-h">Three steps, then you run.</h2>
+      <ol class="grid steps">
+        <li class="step"><span class="num" aria-hidden="true">1</span><div>
+          <h3>Start a game</h3>
+          <p>The host picks a game in the browser and gets a 4-letter code.</p>
+        </div></li>
+        <li class="step"><span class="num" aria-hidden="true">2</span><div>
+          <h3>Friends join on their phones</h3>
+          <p>They type the code and a first name, then pick a team. There is no app and no sign-up.</p>
+        </div></li>
+        <li class="step"><span class="num" aria-hidden="true">3</span><div>
+          <h3>Race around, then watch the reveal</h3>
+          <p>Teams play outside for about an hour. When time is up, everyone comes back to see who won.</p>
+        </div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="games" aria-labelledby="games-h">
+    <div class="wrap">
+      <p class="label">The games</p>
+      <h2 class="big" id="games-h">Two games today.</h2>
+      <div class="grid games">
+        <article class="card">
+          <div class="art" aria-hidden="true">
+            <svg viewBox="0 0 300 150" xmlns="http://www.w3.org/2000/svg">
+              <rect x="14" y="19" width="116" height="112" rx="6" fill="#fff"/>
+              <path d="M14 108l34-34 26 24 22-18 34 30v15a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6z" fill="#d6d6d6"/>
+              <circle cx="100" cy="50" r="11" fill="#e8590c"/>
+              <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M143 75h14"/><path d="M151 65l8 10-8 10" stroke-linejoin="round"/></g>
+              <rect x="170" y="19" width="116" height="112" rx="6" fill="#fff"/>
+              <path d="M170 108l34-34 26 24 22-18 34 30v15a6 6 0 0 1-6 6h-104a6 6 0 0 1-6-6z" fill="#d6d6d6"/>
+              <circle cx="256" cy="50" r="11" fill="#e8590c"/>
+              <circle cx="268" cy="113" r="15" fill="#00933c"/>
+              <path d="M261 113l5 5 9-10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="body">
+            <h3>Déjà View</h3>
+            <p class="how">The host takes photos of spots nearby. Teams race to find the exact spots and take the same photo again. GPS checks that they stood in the right place.</p>
+            <ul class="facts">
+              <li>Good for a park, a campus or a few streets</li>
+              <li>Uses location while the game is live</li>
+            </ul>
+          </div>
+        </article>
+        <article class="card">
+          <div class="art" aria-hidden="true">
+            <svg viewBox="0 0 300 150" xmlns="http://www.w3.org/2000/svg">
+              <rect x="14" y="19" width="80" height="112" rx="6" fill="#fff"/>
+              <rect x="110" y="19" width="80" height="112" rx="6" fill="#fff"/>
+              <rect x="206" y="19" width="80" height="112" rx="6" fill="#fff"/>
+              <rect x="22" y="27" width="64" height="62" rx="3" fill="#d6d6d6"/>
+              <rect x="118" y="27" width="64" height="62" rx="3" fill="#d6d6d6"/>
+              <rect x="214" y="27" width="64" height="62" rx="3" fill="#d6d6d6"/>
+              <g fill="#111"><circle cx="42" cy="52" r="6"/><circle cx="54" cy="46" r="6"/><circle cx="66" cy="52" r="6"/><rect x="36" y="59" width="12" height="16" rx="3"/><rect x="48" y="53" width="12" height="16" rx="3"/><rect x="60" y="59" width="12" height="16" rx="3"/></g>
+              <g fill="#111"><circle cx="150" cy="48" r="7"/><rect x="143" y="57" width="14" height="24" rx="3"/></g>
+              <g fill="#111"><circle cx="236" cy="54" r="6"/><circle cx="256" cy="54" r="6"/><rect x="230" y="62" width="12" height="20" rx="3"/><rect x="250" y="62" width="12" height="20" rx="3"/></g>
+              <g fill="#d6d6d6"><circle cx="34" cy="110" r="7"/><circle cx="130" cy="110" r="7"/><circle cx="150" cy="110" r="7"/><circle cx="226" cy="110" r="7"/></g>
+              <g fill="#e8590c"><circle cx="54" cy="110" r="7"/><circle cx="74" cy="110" r="7"/><circle cx="170" cy="110" r="7"/><circle cx="246" cy="110" r="7"/><circle cx="266" cy="110" r="7"/></g>
+            </svg>
+          </div>
+          <div class="body">
+            <h3>Snap Judgment</h3>
+            <p class="how">Teams get a list of funny photo prompts, like "your whole team off the ground at once". When time is up, everyone votes on the best pictures.</p>
+            <ul class="facts">
+              <li>Works anywhere, even a back garden</li>
+              <li>Does not use location</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+      <p class="more">More games are coming.</p>
+    </div>
+  </section>
+
+  <section class="alt" id="good-for" aria-labelledby="good-h">
+    <div class="wrap">
+      <p class="label">Good for</p>
+      <h2 class="big" id="good-h">Any time people should be outside.</h2>
+      <ul class="grid uses">
+        <li class="use"><h3>Parties</h3><p>Birthdays, hen and stag days, a barbecue that needs a plan.</p></li>
+        <li class="use"><h3>Family get-togethers</h3><p>Cousins and grandparents can be on the same team.</p></li>
+        <li class="use"><h3>Icebreakers</h3><p>New classmates or workmates talk faster when they are running.</p></li>
+        <li class="use"><h3>A free afternoon</h3><p>Four friends, one park, nothing else to set up.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="pricing" aria-labelledby="price-h">
+    <div class="wrap">
+      <p class="label">Pricing</p>
+      <h2 class="big" id="price-h">One person pays. Everyone else joins free.</h2>
+      <div class="grid tiers">
+        <div class="tier">
+          <h3>Free</h3>
+          <p class="price">$0</p>
+          <p class="per">For small groups</p>
+          <ul>
+            <li>Up to 8 players</li>
+            <li>No app to install</li>
+          </ul>
+          <a class="btn btn-block" href="/host">Start a free game</a>
+        </div>
+        <div class="tier pick">
+          <h3>Day pass</h3>
+          <p class="price">$24</p>
+          <p class="per">One host, 24 hours</p>
+          <ul>
+            <li>Up to 50 players</li>
+            <li>All games</li>
+          </ul>
+          <a class="btn btn-primary btn-block" href="/host">Get a day pass</a>
+        </div>
+        <div class="tier">
+          <h3>Year pass</h3>
+          <p class="price">$59</p>
+          <p class="per">One host, one year</p>
+          <ul>
+            <li>Up to 50 players</li>
+            <li>All games</li>
+          </ul>
+          <a class="btn btn-block" href="/host">Get a year pass</a>
+        </div>
+      </div>
+      <p class="fine">The game runs itself. It keeps the time, judges the photos and shows the results, so the host can play too.</p>
+    </div>
+  </section>
+
+  <section class="alt" id="faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <p class="label">Questions</p>
+      <h2 class="big" id="faq-h">Short answers.</h2>
+      <dl class="faq">
+        <div><dt>Do players need an app?</dt><dd>No. They open a web page on their phone and type the code. They do not need an account either.</dd></div>
+        <div><dt>Does it need location?</dt><dd>Only Déjà View, and only during the game. Locations are deleted after the game ends.</dd></div>
+        <div><dt>How many players?</dt><dd>Up to 8 for free. Up to 50 with a day pass or a year pass.</dd></div>
+        <div><dt>How long does a game take?</dt><dd>About an hour. The host sets the timer.</dd></div>
+        <div><dt>What does the host need?</dt><dd>A phone. A TV or laptop is optional, and it makes a good scoreboard.</dd></div>
+        <div><dt>What happens to our photos?</dt><dd>They are deleted 30 days after the game. There are no ads, and we do not sell data.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="close" aria-labelledby="close-h">
+    <div class="wrap">
+      <h2 id="close-h">Shoes on.</h2>
+      <p>Free for up to 8 players. No app to install.</p>
+      <a class="btn btn-primary" href="/host">Start a game</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="lockup" href="/" aria-label="Skedaddle home"><img src="/logo-mark.svg" alt="" width="30" height="30"><span>Skedaddle</span></a>
+    <ul>
+      <li><a href="/privacy">Privacy</a></li>
+      <li><a href="/terms">Terms</a></li>
+      <li><a href="mailto:hello@skedaddle.games">hello@skedaddle.games</a></li>
+    </ul>
+    <small>Party games for outside.</small>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var form = document.getElementById('join');
+  var input = document.getElementById('code');
+  var error = document.getElementById('join-error');
+  input.addEventListener('input', function () {
+    input.value = input.value.replace(/[^a-z]/gi, '').toUpperCase().slice(0, 4);
+    error.textContent = '';
+  });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var code = input.value.replace(/[^a-z]/gi, '').toUpperCase();
+    if (code.length !== 4) {
+      error.textContent = 'A code is 4 letters.';
+      input.focus();
+      return;
+    }
+    location.href = '/' + code;
+  });
+})();
+</script>
+</body>
+</html>

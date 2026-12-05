@@ -11,5 +11,8 @@
   "kv_namespaces": [
     { "binding": "PHOTOS", "id": "65bee92a5b7241adb635bc32487c5a91" }
   ],
+  // SITE turns on the public front page at /. The clean-up runs once a day.
+  "vars": { "SITE": "1" },
+  "triggers": { "crons": ["17 9 * * *"] },
   "observability": { "enabled": true }
 }
