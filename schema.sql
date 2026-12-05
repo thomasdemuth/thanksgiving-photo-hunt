@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
 CREATE INDEX IF NOT EXISTS idx_admins_name ON admins(name_key);
 CREATE TABLE IF NOT EXISTS photo_sets (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-  boundary_geojson TEXT, home_lat REAL, home_lng REAL, home_label TEXT
+  boundary_geojson TEXT, home_lat REAL, home_lng REAL, home_label TEXT, host_id TEXT NOT NULL DEFAULT 'owner'
 );
 CREATE TABLE IF NOT EXISTS photo_set_items (
   id TEXT PRIMARY KEY, set_id TEXT NOT NULL, title TEXT, difficulty INTEGER NOT NULL DEFAULT 1,
@@ -59,3 +59,18 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS idx_messages_game ON messages(game_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_players_team ON players(team_id);
+CREATE TABLE IF NOT EXISTS hosts (
+  id TEXT PRIMARY KEY, email TEXT, created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hosts_email ON hosts(email) WHERE email IS NOT NULL;
+CREATE TABLE IF NOT EXISTS host_sessions (
+  token_hash TEXT PRIMARY KEY, host_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS host_login_tokens (
+  token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, host_id TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS game_hosts (
+  game_id TEXT NOT NULL, host_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (game_id, host_id)
+);
+CREATE INDEX IF NOT EXISTS idx_game_hosts_host ON game_hosts(host_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_games_code ON games(join_code) WHERE join_code IS NOT NULL;

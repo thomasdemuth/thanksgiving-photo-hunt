@@ -59,6 +59,12 @@ export default {
         return await admin(request, env, url, who);
       }
       if (url.pathname.startsWith('/api/')) return await player(request, env, url);
+      // samespot.app/KQRT is a game's join page; /KQRT/tv, /KQRT/host and /KQRT/map are its other screens.
+      const m = url.pathname.match(/^\/([A-Za-z]{4})(?:\/(tv|host|map))?\/?$/);
+      if (m && env.ASSETS) {
+        const page = { tv: '/tv', host: '/admin', map: '/area' }[m[2]] || '/';
+        return env.ASSETS.fetch(new Request(new URL(page, url.origin), request));
+      }
       return new Response('Not found', { status: 404 });
     } catch (err) {
       console.error(err);
@@ -92,15 +98,26 @@ const sessionCache = new Map(); // token hash -> { who, at }, so polling doesn't
 async function adminFromRequest(env, request) {
   const token = request.headers.get('x-admin');
   if (!token) return null;
-  if (await sameSecret(token, env.ADMIN_PASSWORD)) return { id: null, name: 'Host' }; // older browsers still hold the main password
+  // `owner` = signed in with the main password (or as one of its extra admins): may run every game.
+  const OWNER = { hostId: 'owner', owner: true };
+  if (await sameSecret(token, env.ADMIN_PASSWORD)) return { id: null, name: 'Host', ...OWNER }; // older browsers still hold the main password
   const th = await sha256(token);
   const hit = sessionCache.get(th);
   if (hit && now() - hit.at < 60000) return hit.who;
-  const row = await env.DB.prepare(
-    'SELECT s.admin_id, a.name FROM admin_sessions s LEFT JOIN admins a ON a.id = s.admin_id WHERE s.token_hash = ? AND s.expires_at > ?'
+  // A host account: this browser, or an email signed in on it.
+  const host = await env.DB.prepare(
+    'SELECT h.id, h.email FROM host_sessions s JOIN hosts h ON h.id = s.host_id WHERE s.token_hash = ? AND s.expires_at > ?'
   ).bind(th, now()).first();
+  if (host) {
+    const who = { id: null, name: host.email || 'Host', hostId: host.id, email: host.email || null, owner: false };
+    sessionCache.set(th, { who, at: now() });
+    return who;
+  }
+  const row = env.ADMIN_PASSWORD ? await env.DB.prepare(
+    'SELECT s.admin_id, a.name FROM admin_sessions s LEFT JOIN admins a ON a.id = s.admin_id WHERE s.token_hash = ? AND s.expires_at > ?'
+  ).bind(th, now()).first() : null;
   // A personal session whose admin was removed doesn't count.
-  const who = row && (row.admin_id === null || row.name) ? { id: row.admin_id, name: row.name || 'Host' } : null;
+  const who = row && (row.admin_id === null || row.name) ? { id: row.admin_id, name: row.name || 'Host', ...OWNER } : null;
   if (who) sessionCache.set(th, { who, at: now() }); else sessionCache.delete(th);
   return who;
 }
@@ -110,6 +127,31 @@ async function newSession(env, adminId) {
     .bind(await sha256(token), adminId, now(), now() + SESSION_DAYS * 86400000).run();
   return token;
 }
+async function newHostSession(env, hostId) {
+  const token = randomToken();
+  await env.DB.prepare('INSERT INTO host_sessions (token_hash, host_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(await sha256(token), hostId, now(), now() + HOST_SESSION_DAYS * 86400000).run();
+  return token;
+}
+const HOST_SESSION_DAYS = 365, LOGIN_LINK_MINUTES = 20;
+// Email goes out through Resend when a key is set. Returns false if it couldn't be sent.
+async function sendEmail(env, to, subject, text) {
+  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return false;
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, text }),
+  });
+  if (!res.ok) console.error('email failed', res.status, await res.text());
+  return res.ok;
+}
+// Simple per-address limits, kept in memory (per server instance, so a brake, not a wall).
+const starts = new Map(), emails = new Map();
+function tooMany(map, ip, max, windowMs) {
+  const f = map.get(ip);
+  const cur = f && now() - f.at < windowMs ? { n: f.n + 1, at: f.at } : { n: 1, at: now() };
+  map.set(ip, cur);
+  return cur.n > max;
+}
 // Slow down password guessing: 8 wrong tries from one address within 10 minutes locks it out for a while.
 const failures = new Map();
 function tooManyFailures(ip) { const f = failures.get(ip); return f && f.n >= 8 && now() - f.at < 600000; }
@@ -118,6 +160,55 @@ function noteFailure(ip) { const f = failures.get(ip); failures.set(ip, f && now
 async function auth(request, env, url) {
   const path = url.pathname.replace('/api/auth', ''), method = request.method;
   const ip = request.headers.get('cf-connecting-ip') || 'local';
+
+  // A new host account for this browser. No email needed to start a game; adding one later keeps the games.
+  if (path === '/start' && method === 'POST') {
+    if (tooMany(starts, ip, 30, 3600000)) return json({ error: 'Too many new games from here. Try again in an hour.' }, 429);
+    const hostId = id();
+    await env.DB.prepare('INSERT INTO hosts (id, created_at) VALUES (?, ?)').bind(hostId, now()).run();
+    return json({ token: await newHostSession(env, hostId) });
+  }
+
+  // Email a one-time sign-in link. Sent from a browser that already has games, the link ties them to the email.
+  if (path === '/email' && method === 'POST') {
+    if (tooMany(emails, ip, 8, 3600000)) return json({ error: 'Too many emails from here. Try again in an hour.' }, 429);
+    const body = await request.json().catch(() => ({}));
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return json({ error: 'That email address doesn\'t look right.' }, 400);
+    const who = await adminFromRequest(env, request);
+    const t = randomToken();
+    await env.DB.prepare('INSERT INTO host_login_tokens (token_hash, email, host_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(await sha256(t), email, who && !who.owner ? who.hostId : null, now(), now() + LOGIN_LINK_MINUTES * 60000).run();
+    const link = `${url.origin}/host#signin=${t}`;
+    const sent = await sendEmail(env, email, 'Your sign-in link', `Tap to sign in:\n\n${link}\n\nThis link works once, for ${LOGIN_LINK_MINUTES} minutes. If you didn't ask for it, ignore this email.`);
+    if (!sent && !env.DEV_LINKS) return json({ error: 'Email isn\'t set up yet.' }, 503);
+    return json({ ok: true, ...(env.DEV_LINKS ? { link } : {}) });
+  }
+
+  // Use a sign-in link.
+  if (path === '/verify' && method === 'POST') {
+    const { token } = await request.json().catch(() => ({}));
+    const th = await sha256(String(token || ''));
+    const claim = await env.DB.prepare('UPDATE host_login_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?').bind(now(), th, now()).run();
+    if (!claim.meta.changes) return json({ error: 'That link has been used or has run out. Ask for a new one.' }, 400);
+    const row = await env.DB.prepare('SELECT email, host_id FROM host_login_tokens WHERE token_hash = ?').bind(th).first();
+    const known = await env.DB.prepare('SELECT id FROM hosts WHERE email = ?').bind(row.email).first();
+    let hostId = known?.id;
+    if (known && row.host_id && row.host_id !== known.id) {
+      // This browser made games before signing in: move them to the account.
+      await env.DB.batch([
+        env.DB.prepare('INSERT OR IGNORE INTO game_hosts (game_id, host_id, created_at) SELECT game_id, ?, created_at FROM game_hosts WHERE host_id = ?').bind(known.id, row.host_id),
+        env.DB.prepare('DELETE FROM game_hosts WHERE host_id = ?').bind(row.host_id),
+        env.DB.prepare('UPDATE photo_sets SET host_id = ? WHERE host_id = ?').bind(known.id, row.host_id),
+      ]);
+    } else if (!known) {
+      hostId = row.host_id || id();
+      if (row.host_id) await env.DB.prepare('UPDATE hosts SET email = ? WHERE id = ?').bind(row.email, hostId).run();
+      else await env.DB.prepare('INSERT INTO hosts (id, email, created_at) VALUES (?, ?, ?)').bind(hostId, row.email, now()).run();
+    }
+    sessionCache.clear();
+    return json({ token: await newHostSession(env, hostId), email: row.email });
+  }
 
   // Sign in with the main password or a personal one.
   if (path === '/login' && method === 'POST') {
@@ -210,8 +301,33 @@ async function putImage(env, file, prefix) {
   return key;
 }
 
+// The newest game. Only used where there's a main password (the original one-game setup, and the tests).
 async function currentGame(env) {
   return env.DB.prepare('SELECT * FROM games ORDER BY created_at DESC LIMIT 1').first();
+}
+const gameById = (env, gameId) => env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(gameId).first();
+// Join codes: four letters, no vowels (so no words) and no look-alikes.
+const CODE_CHARS = 'BCDFGHJKMNPQRSTVWXZ';
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+const codeOf = (request, url) => cleanCode(request.headers.get('x-game') || url.searchParams.get('g'));
+// The game a visitor means: by its join code. Without a code, the newest game, but only in the one-game setup.
+async function gameByCode(env, request, url) {
+  const code = codeOf(request, url);
+  if (code) return env.DB.prepare('SELECT * FROM games WHERE join_code = ?').bind(code).first();
+  return env.ADMIN_PASSWORD ? currentGame(env) : null;
+}
+// The game a host is working on: the one named by code if they may run it, else their newest.
+async function hostGame(env, request, url, who) {
+  const code = codeOf(request, url);
+  if (code) {
+    const game = await env.DB.prepare('SELECT * FROM games WHERE join_code = ?').bind(code).first();
+    if (!game || who.owner) return game;
+    const ok = await env.DB.prepare('SELECT 1 FROM game_hosts WHERE game_id = ? AND host_id = ?').bind(game.id, who.hostId).first();
+    return ok ? game : null;
+  }
+  if (who.owner) return currentGame(env);
+  return env.DB.prepare('SELECT g.* FROM games g JOIN game_hosts h ON h.game_id = g.id WHERE h.host_id = ? ORDER BY g.created_at DESC LIMIT 1').bind(who.hostId).first();
 }
 
 // A game counts as live only between Start and End (or the end time passing).
@@ -298,7 +414,7 @@ async function gameState(env, game) {
   scored.sort((a, b) => b.score - a.score || a.reached_at - b.reached_at);
   const data = {
     game: {
-      id: game.id, name: game.name, status: effectiveStatus(game), boundary: game.boundary_geojson ? JSON.parse(game.boundary_geojson) : null,
+      id: game.id, code: game.join_code || null, name: game.name, status: effectiveStatus(game), boundary: game.boundary_geojson ? JSON.parse(game.boundary_geojson) : null,
       started_at: game.started_at, ends_at: game.ends_at, revealed: !!game.revealed_at, tutorial_at: game.tutorial_at || null,
       // A spot everyone sees on the map (where the TV and dinner are).
       home: game.home_lat != null ? { lat: game.home_lat, lng: game.home_lng, label: game.home_label || 'Home base' } : null,
@@ -368,7 +484,7 @@ async function player(request, env, url) {
   const method = request.method;
 
   if (path === '/api/game' && method === 'GET') {
-    const game = await currentGame(env);
+    const game = await gameByCode(env, request, url);
     if (!game) return json({ game: null });
     const s = await gameState(env, game);
     return json({ game: s.game, teams: s.teams.map(({ id, name, color, players, members }) => ({ id, name, color, players, members })) });
@@ -377,7 +493,7 @@ async function player(request, env, url) {
   // The TV at home base. No password, so it only gets what everyone in the room may see:
   // no locations unless the host turns them on, and no results until the reveal (or "No spoilers" off).
   if (path === '/api/tv' && method === 'GET') {
-    const game = await currentGame(env);
+    const game = await gameByCode(env, request, url);
     if (!game) return json({ game: null });
     const tv = tvSettings(game), hidden = teamsHidden(game);
     const since = Number(url.searchParams.get('since')) || 0;
@@ -410,7 +526,7 @@ async function player(request, env, url) {
   // Look for players with this name, for "Is this you, Mike on Blue team?"
   if (path === '/api/lookup' && method === 'POST') {
     const { name } = await request.json();
-    const game = await currentGame(env);
+    const game = await gameByCode(env, request, url);
     if (!game) return json({ error: 'No game yet.' }, 404);
     const rows = await env.DB.prepare(
       'SELECT p.id, p.name, t.name AS team, t.color FROM players p LEFT JOIN teams t ON t.id = p.team_id WHERE p.game_id = ? AND p.name_key = ? AND p.kicked_at IS NULL'
@@ -423,8 +539,8 @@ async function player(request, env, url) {
   if (path === '/api/team' && method === 'POST') {
     const me = await playerFromToken(env, request);
     if (!me) return json({ error: 'not_joined' }, 401);
-    const game = await currentGame(env);
-    if (!game || game.id !== me.game_id) return json({ error: 'not_joined' }, 401);
+    const game = await gameById(env, me.game_id);
+    if (!game) return json({ error: 'not_joined' }, 401);
     if (effectiveStatus(game) !== 'setup') return json({ error: 'The game has started, so teams are locked.' }, 400);
     if (game.random_teams) return json({ error: 'The host is picking the teams.' }, 400);
     const { team_id } = await request.json().catch(() => ({}));
@@ -437,7 +553,7 @@ async function player(request, env, url) {
 
   if (path === '/api/join' && method === 'POST') {
     const { name, team_id, player_id } = await request.json();
-    const game = await currentGame(env);
+    const game = await gameByCode(env, request, url);
     if (!game) return json({ error: 'No game yet.' }, 404);
     if (player_id) {
       // Rejoin as an existing player (new phone, cleared browser).
@@ -471,7 +587,7 @@ async function player(request, env, url) {
     // Me and the current game in one round trip.
     const [meR, gameR] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM players WHERE token = ?').bind(token),
-      env.DB.prepare('SELECT * FROM games ORDER BY created_at DESC LIMIT 1'),
+      env.DB.prepare('SELECT * FROM games WHERE id = (SELECT game_id FROM players WHERE token = ?)').bind(token),
     ]);
     const me = meR.results[0], game = gameR.results[0];
     // Players from an older game, or removed by the host, go back to the join screen.
@@ -511,8 +627,8 @@ async function player(request, env, url) {
     const replace = form.get('replace') === '1';
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return json({ error: "We couldn't get your location. Please try again." }, 400);
 
-    const game = await currentGame(env);
-    if (!game || game.id !== me.game_id) return json({ error: 'not_joined' }, 401);
+    const game = await gameById(env, me.game_id);
+    if (!game) return json({ error: 'not_joined' }, 401);
     const status = effectiveStatus(game);
     if (status === 'setup' || status === 'starting') return json({ result: 'not_started' });
     // A check-in saved offline before the end still counts if it arrives within 30 minutes.
@@ -614,10 +730,15 @@ async function admin(request, env, url, who) {
   }
 
   if (path === '/game' && method === 'POST') {
-    const { name } = await request.json();
-    const g = { id: id(), name: String(name || 'Thanksgiving Photo Hunt').slice(0, 60) };
-    const prev = await currentGame(env);
-    const stmts = [env.DB.prepare('INSERT INTO games (id, name, status, created_at) VALUES (?, ?, ?, ?)').bind(g.id, g.name, 'setup', now())];
+    const { name, copy } = await request.json().catch(() => ({}));
+    const g = { id: id(), name: String(name || 'Photo Hunt').slice(0, 60), code: newCode() };
+    while (await env.DB.prepare('SELECT 1 FROM games WHERE join_code = ?').bind(g.code).first()) g.code = newCode();
+    // The main password's games carry on from the last one. Other hosts start blank unless they ask for a copy.
+    const prev = who.owner || copy ? await hostGame(env, request, url, who) : null;
+    const stmts = [
+      env.DB.prepare('INSERT INTO games (id, name, status, join_code, created_at) VALUES (?, ?, ?, ?, ?)').bind(g.id, g.name, 'setup', g.code, now()),
+      env.DB.prepare('INSERT INTO game_hosts (game_id, host_id, created_at) VALUES (?, ?, ?)').bind(g.id, who.hostId, now()),
+    ];
     // Keep the previous game's teams (names and colors); otherwise use the defaults.
     const prevTeams = prev ? (await env.DB.prepare('SELECT name, color FROM teams WHERE game_id = ? ORDER BY rowid').bind(prev.id).all()).results : [];
     (prevTeams.length ? prevTeams.map((t) => [t.name, t.color]) : DEFAULT_TEAMS)
@@ -627,17 +748,33 @@ async function admin(request, env, url, who) {
       stmts.push(env.DB.prepare(`INSERT INTO photos (id, game_id, title, difficulty, points, lat, lng, radius_m, hint, image_key, thumb_key, sort)
         SELECT lower(hex(randomblob(8))), ?, title, difficulty, points, lat, lng, radius_m, hint, image_key, thumb_key, sort FROM photos WHERE game_id = ?`).bind(g.id, prev.id));
       stmts.push(env.DB.prepare('UPDATE games SET boundary_geojson = ?, home_lat = ?, home_lng = ?, home_label = ?, random_teams = ?, tv_settings = ?, set_id = ? WHERE id = ?').bind(prev.boundary_geojson || JSON.stringify(DEFAULT_BOUNDARY), prev.home_lat ?? null, prev.home_lng ?? null, prev.home_label ?? null, prev.random_teams ? 1 : 0, prev.tv_settings ?? null, prev.set_id ?? null, g.id));
-    } else {
+    } else if (who.owner) {
       stmts.push(env.DB.prepare('UPDATE games SET boundary_geojson = ? WHERE id = ?').bind(JSON.stringify(DEFAULT_BOUNDARY), g.id));
     }
     await env.DB.batch(stmts);
-    return json({ ok: true, id: g.id });
+    return json({ ok: true, id: g.id, code: g.code });
   }
 
-  if (parts[0] === 'sets') return photoSets(request, env, parts, method);
+  // This host's games, newest first, and who they're signed in as.
+  if (path === '/games' && method === 'GET') {
+    const rows = (await env.DB.prepare(`SELECT g.id, g.join_code AS code, g.name, g.status, g.started_at, g.ends_at, g.created_at,
+        (SELECT COUNT(*) FROM players p WHERE p.game_id = g.id AND p.kicked_at IS NULL) AS players,
+        (SELECT COUNT(*) FROM photos ph WHERE ph.game_id = g.id) AS photos
+      FROM games g ${who.owner ? '' : 'JOIN game_hosts h ON h.game_id = g.id AND h.host_id = ?'} ORDER BY g.created_at DESC LIMIT 100`).bind(...(who.owner ? [] : [who.hostId])).all()).results;
+    return json({ email: who.email || null, owner: !!who.owner, games: rows.map((g) => ({ ...g, status: effectiveStatus(g) })) });
+  }
 
-  const game = await currentGame(env);
-  if (!game) return json({ game: null });
+  const game = await hostGame(env, request, url, who);
+  if (parts[0] === 'sets') return photoSets(request, env, parts, method, who, game);
+  if (!game) return codeOf(request, url) ? json({ error: 'You can\'t run this game from this account.', not_host: true }, 403) : json({ game: null });
+
+  // Delete this game and everything in it. Pictures are left to the clean-up job, since photo sets may share them.
+  if (path === '/game' && method === 'DELETE') {
+    await env.DB.batch(['finds', 'pings', 'players', 'messages', 'photos', 'teams', 'game_hosts'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE game_id = ?`).bind(game.id))
+      .concat(env.DB.prepare('DELETE FROM games WHERE id = ?').bind(game.id)));
+    stateCache.delete(game.id);
+    return json({ ok: true });
+  }
 
   if (path === '/state' && method === 'GET') {
     const [teams, photos, players, finds] = await env.DB.batch([
@@ -930,24 +1067,23 @@ async function admin(request, env, url, who) {
 // Sets copy only the image keys, so a picture in KV may be shared by games and sets: never delete it here.
 const SET_COLS = 'title, difficulty, points, lat, lng, radius_m, hint, image_key, thumb_key, sort';
 
-async function photoSets(request, env, parts, method) {
+async function photoSets(request, env, parts, method, who, game) {
   const sid = parts[1] ? decodeURIComponent(parts[1]) : null;
   const body = method === 'GET' || method === 'DELETE' ? {} : await request.json().catch(() => ({}));
   const clean = (v) => String(v ?? '').trim().slice(0, 60);
   const cleanName = clean(body.name);
-  const nameTaken = async (name, exceptId) => env.DB.prepare('SELECT 1 FROM photo_sets WHERE lower(name) = lower(?) AND id != ?').bind(name, exceptId || '').first();
-  const game = await currentGame(env);
+  const nameTaken = async (name, exceptId) => env.DB.prepare('SELECT 1 FROM photo_sets WHERE lower(name) = lower(?) AND id != ? AND host_id = ?').bind(name, exceptId || '', who.hostId).first();
 
   if (method === 'GET' && !sid) {
     const rows = (await env.DB.prepare(`SELECT s.id, s.name, s.created_at, s.updated_at,
         (SELECT COUNT(*) FROM photo_set_items i WHERE i.set_id = s.id) AS photos,
         s.boundary_geojson IS NOT NULL AS has_area, s.home_lat IS NOT NULL AS has_home, s.home_label
-      FROM photo_sets s ORDER BY lower(s.name), s.created_at`).all()).results;
+      FROM photo_sets s WHERE s.host_id = ? ORDER BY lower(s.name), s.created_at`).bind(who.hostId).all()).results;
     const current = game?.set_id && rows.some((r) => r.id === game.set_id) ? game.set_id : null;
     return json({ sets: rows, current });
   }
 
-  const set = sid && sid !== 'fresh' ? await env.DB.prepare('SELECT * FROM photo_sets WHERE id = ?').bind(sid).first() : null;
+  const set = sid && sid !== 'fresh' ? await env.DB.prepare('SELECT * FROM photo_sets WHERE id = ? AND host_id = ?').bind(sid, who.hostId).first() : null;
   if (sid && sid !== 'fresh' && !set) return json({ error: 'That photo set is gone. Refresh the page.' }, 404);
 
   if (method === 'PATCH' && set && !parts[2]) {
@@ -977,7 +1113,7 @@ async function photoSets(request, env, parts, method) {
     env.DB.prepare('UPDATE photo_sets SET boundary_geojson = ?, home_lat = ?, home_lng = ?, home_label = ?, updated_at = ? WHERE id = ?')
       .bind(game.boundary_geojson ?? null, game.home_lat ?? null, game.home_lng ?? null, game.home_label ?? null, now(), setId),
   ];
-  const newSet = (setId, name) => env.DB.prepare('INSERT INTO photo_sets (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(setId, name, now(), now());
+  const newSet = (setId, name) => env.DB.prepare('INSERT INTO photo_sets (id, name, host_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').bind(setId, name, who.hostId, now(), now());
   // The set the game is using now, if it still exists.
   const current = game.set_id ? await env.DB.prepare('SELECT id, name FROM photo_sets WHERE id = ?').bind(game.set_id).first() : null;
 
