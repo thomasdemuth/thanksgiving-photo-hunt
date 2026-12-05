@@ -50,6 +50,16 @@ function tvSettings(game) {
   return out;
 }
 
+// The test address has no static-assets binding: its pages are copied into KV by scripts/deploy-staging.sh.
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', json: 'application/json' };
+async function pageFromKV(env, path) {
+  let name = path.replace(/^\/+|\/+$/g, '') || 'index.html';
+  if (!/\.[a-z0-9]+$/i.test(name)) name += '.html';
+  const body = await env.PHOTOS.get('asset/' + name, 'arrayBuffer');
+  if (!body) return new Response('Not found', { status: 404 });
+  return new Response(body, { headers: { 'content-type': TYPES[name.split('.').pop()] || 'application/octet-stream', 'cache-control': name.startsWith('vendor/') ? 'public, max-age=86400' : 'no-cache' } });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -64,10 +74,9 @@ export default {
       if (url.pathname.startsWith('/api/')) return await player(request, env, url);
       // samespot.app/KQRT is a game's join page; /KQRT/tv, /KQRT/host and /KQRT/map are its other screens.
       const m = url.pathname.match(/^\/([bcdfghjkmnpqrstvwxz]{4})(?:\/(tv|host|map))?\/?$/i);
-      if (m && env.ASSETS) {
-        const page = { tv: '/tv', host: '/admin', map: '/area' }[m[2]] || '/';
-        return env.ASSETS.fetch(new Request(new URL(page, url.origin), request));
-      }
+      const page = m ? ({ tv: '/tv', host: '/admin', map: '/area' }[m[2]] || '/') : null;
+      if (m && env.ASSETS) return env.ASSETS.fetch(new Request(new URL(page, url.origin), request));
+      if (!env.ASSETS) return pageFromKV(env, page || url.pathname);
       return new Response('Not found', { status: 404 });
     } catch (err) {
       console.error(err);

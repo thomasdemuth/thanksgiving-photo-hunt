@@ -46,3 +46,7 @@ Existing databases: apply each file in `migrations/` once, e.g.
 `npx wrangler d1 execute photo-hunt-db --remote --file=migrations/001-hidden-results.sql`
 
 Tests (local only, they wipe the current game): `node scripts/seed.mjs http://localhost:8787 <pw> && node scripts/test-rules.mjs http://localhost:8787 <pw>`
+
+### Test address
+
+The new version runs at https://skedaddle-staging.twmdemuth.workers.dev with its own database (`skedaddle-staging-db`) and photo store (`skedaddle-staging-photos`). It shares nothing with the family game. To update it: `sh scripts/deploy-staging.sh`.

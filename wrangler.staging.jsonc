@@ -1,0 +1,15 @@
+{
+  // The Skedaddle test address. Its own database and photo store: nothing here touches the family game.
+  // Deploy: sh scripts/deploy-staging.sh (it copies public/ into KV, then deploys the Worker).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "skedaddle-staging",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "skedaddle-staging-db", "database_id": "4787449d-73c8-4611-9fae-46ec6e512788" }
+  ],
+  "kv_namespaces": [
+    { "binding": "PHOTOS", "id": "65bee92a5b7241adb635bc32487c5a91" }
+  ],
+  "observability": { "enabled": true }
+}
