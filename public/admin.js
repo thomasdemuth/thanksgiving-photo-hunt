@@ -401,13 +401,19 @@
           <details class="card sec fold" id="setsSec"><summary><h2>Photo sets</h2><span class="sum" id="setsSum"></span></summary><div id="setsCard"><p class="small muted">Loading…</p></div></details>
           <details class="card sec fold" id="adminsSec"><summary><h2>Admins</h2><span class="sum" id="adminsSum"></span></summary><div id="adminsCard"><p class="small muted">Loading…</p></div></details>
         </div>
-        ${game.kind === 'snap' || game.kind === 'bingo' ? `<section class="card stack sec">
-          <h2>${game.kind === 'bingo' ? 'Squares' : 'Prompts'} <span class="count">${photos.length}</span></h2>
-          <p class="small muted">${game.kind === 'bingo' ? 'Things to find. The card uses the first 16 (or 9 if there are fewer). Every team gets them in a different arrangement.' : 'What teams have to photograph. Everyone votes on the pictures at the end.'}</p>
+        ${game.kind === 'land' ? `<section class="card stack sec">
+          <h2>Play area</h2>
+          <p class="small muted">${game.boundary ? 'The play area is set. The app cuts it into about 12 to 20 squares. You can redraw it on the Map tab.' : 'Land Grab needs a play area. Stand in the middle of where you want to play and tap the button, or draw one on the Map tab.'}</p>
+          <button class="btn-big" id="areaHere">${game.boundary ? 'Move the play area to where I am' : 'Make the play area around me'}</button>
+          <p class="small muted" id="areaMsg" role="status"></p>
+        </section>` : ''}
+        ${game.kind === 'snap' || game.kind === 'bingo' || game.kind === 'land' ? `<section class="card stack sec">
+          <h2>${game.kind === 'bingo' ? 'Squares' : game.kind === 'land' ? 'Photo tasks' : 'Prompts'} <span class="count">${photos.length}</span></h2>
+          <p class="small muted">${game.kind === 'land' ? 'Each square gets one of these. When a square changes hands it gets the next one.' : game.kind === 'bingo' ? 'Things to find. The card uses the first 16 (or 9 if there are fewer). Every team gets them in a different arrangement.' : 'What teams have to photograph. Everyone votes on the pictures at the end.'}</p>
           <form id="promptForm" class="row"><input id="promptText" class="grow" maxlength="120" placeholder="e.g. Your whole team off the ground" aria-label="New prompt"><button class="btn-primary">Add</button></form>
           <div class="row"><select id="packSel" aria-label="Pack"></select><button class="btn-small" id="packAdd">Add this pack</button></div>
         </section>` : ''}
-        <section class="card stack sec"${game.kind === 'snap' || game.kind === 'bingo' ? ' hidden' : ''}>
+        <section class="card stack sec"${game.kind === 'snap' || game.kind === 'bingo' || game.kind === 'land' ? ' hidden' : ''}>
           <h2>Photos <span class="count">${photos.length}</span></h2>
           <p class="small muted">${counts[0]} easy · ${counts[1]} medium · ${counts[2]} hard</p>
           ${photos.length > 30 ? `<div class="note"><b>${photos.length} is a lot to look through on a phone.</b> 12 to 25 photos is plenty for an hour. With more, teams spend the game scrolling instead of hunting.</div>` : photos.length < 12 ? '<p class="small muted">12 to 25 photos works best for an hour.</p>' : ''}
@@ -443,6 +449,17 @@
     $('#files').onchange = (e) => upload([...e.target.files]);
     if ($('#promptForm')) {
       $('#promptForm').onsubmit = async (e) => { e.preventDefault(); const text = $('#promptText').value.trim(); if (!text) return; await api('/prompts', 'POST', { text }); await refresh(); renderSetup(); };
+      const ah = $('#areaHere');
+      if (ah) ah.onclick = () => {
+        $('#areaMsg').textContent = 'Finding where you are…';
+        navigator.geolocation.getCurrentPosition(async (pos) => {
+          // A square about 500 m across, centered on the host.
+          const { latitude: lat, longitude: lng } = pos.coords, dLat = 250 / 111320, dLng = 250 / (111320 * Math.cos(lat * Math.PI / 180));
+          const r = (v) => +v.toFixed(6);
+          try { await api('/game', 'PATCH', { boundary: [[r(lat + dLat), r(lng - dLng)], [r(lat + dLat), r(lng + dLng)], [r(lat - dLat), r(lng + dLng)], [r(lat - dLat), r(lng - dLng)]] }); await refresh(); renderSetup(); }
+          catch (e) { $('#areaMsg').textContent = e.message; }
+        }, () => { $('#areaMsg').textContent = "We couldn't find where you are. Allow location for this site, or draw the area on the Map tab."; }, { enableHighAccuracy: true, timeout: 15000 });
+      };
       api('/packs?kind=' + A.d.game.kind).then((r) => { if ($('#packSel')) $('#packSel').innerHTML = r.packs.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.count})</option>`).join(''); }).catch(() => {});
       $('#packAdd').onclick = async () => { await api('/prompts', 'POST', { pack: $('#packSel').value }); await refresh(); renderSetup(); };
     }

@@ -66,6 +66,7 @@
     ['snap', 'Snap Judgment', 'A list of things to photograph. Works anywhere, no setup. Everyone votes on the pictures at the end.'],
     ['spot', 'Déjà View', 'You take photos around the neighborhood. Teams race to stand in the same spots.'],
     ['bingo', 'Bingo', 'A card of things to find and photograph. Works anywhere, no setup. Lines score extra.'],
+    ['land', 'Land Grab', 'The play area is cut into squares. Do a photo task in a square to take it. Most squares wins.'],
     ['trail', 'Breadcrumbs', 'Your photos, one at a time. Find a spot and the next one appears. First team to the end wins.'],
   ];
   const BINGO_PACKS = [['city', 'City streets'], ['park', 'Park'], ['neighborhood', 'Neighborhood'], ['team', 'Team day']];
@@ -85,7 +86,7 @@
     const kind = () => document.querySelector('[name=kind]:checked').value;
     document.querySelectorAll('[name=kind]').forEach((r) => r.onchange = () => {
       const k = kind(), list = k === 'bingo' ? BINGO_PACKS : PACKS;
-      $('#packRow').hidden = k !== 'snap' && k !== 'bingo';
+      $('#packRow').hidden = k !== 'snap' && k !== 'bingo' && k !== 'land';
       $('#ngPack').innerHTML = list.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
       $('#ngPackLabel').textContent = k === 'bingo' ? 'Where are you playing?' : 'Start with a pack of prompts';
     });
@@ -126,7 +127,7 @@
       ${games.length ? `<div class="game-list">${games.map((g) => `
         <a class="card game-row" href="/${esc(g.code)}/host">
           <span class="game-code">${esc(g.code || '')}</span>
-          <span class="grow"><b>${esc(g.name)}</b><br><span class="small muted">${{ snap: 'Snap Judgment', trail: 'Breadcrumbs', bingo: 'Bingo' }[g.kind] || 'Déjà View'} · ${STATUS[g.status] || g.status} · ${g.players} player${g.players === 1 ? '' : 's'}</span></span>
+          <span class="grow"><b>${esc(g.name)}</b><br><span class="small muted">${{ snap: 'Snap Judgment', trail: 'Breadcrumbs', bingo: 'Bingo', land: 'Land Grab' }[g.kind] || 'Déjà View'} · ${STATUS[g.status] || g.status} · ${g.players} player${g.players === 1 ? '' : 's'}</span></span>
           <span aria-hidden="true">›</span>
         </a>`).join('')}</div>` : '<p class="muted">No games yet.</p>'}
       ${passCard()}

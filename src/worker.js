@@ -4,7 +4,7 @@
 import { PACKS, BINGO_PACKS, promptCard } from './packs.js';
 
 const DEFAULT_TEAMS = [
-  ['Red', '#ee352e'], ['Blue', '#0039a6'], ['Green', '#00933c'], ['Orange', '#e8590c'],
+  ['Red', '#ee352e'], ['Blue', '#0039a6'], ['Green', '#00933c'], ['Amber', '#f59f00'],
 ];
 // Extra teams for "Random teams" when the host asks for more than four.
 const MORE_TEAMS = [['Purple', '#6f42c1'], ['Yellow', '#d4a106'], ['Teal', '#0f8b8d'], ['Pink', '#d63384']];
@@ -405,8 +405,8 @@ async function cleanUp(env) {
   }
   const old = (await env.DB.prepare(`SELECT g.id FROM games g WHERE ${notOwner} AND COALESCE(g.ends_at, g.created_at) < ? LIMIT 10`).bind(t - KEEP_GAMES_MS).all()).results;
   for (const g of old) {
-    const keys = (await env.DB.prepare('SELECT image_key AS k FROM photos WHERE game_id = ?1 UNION SELECT thumb_key FROM photos WHERE game_id = ?1 UNION SELECT proof_key FROM finds WHERE game_id = ?1 AND proof_key IS NOT NULL').bind(g.id).all()).results.map((r) => r.k);
-    await env.DB.batch([...['finds', 'pings', 'players', 'messages', 'photos', 'teams', 'game_hosts', 'votes', 'stars', 'hints'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE game_id = ?`).bind(g.id)),
+    const keys = (await env.DB.prepare('SELECT image_key AS k FROM photos WHERE game_id = ?1 UNION SELECT thumb_key FROM photos WHERE game_id = ?1 UNION SELECT proof_key FROM finds WHERE game_id = ?1 AND proof_key IS NOT NULL UNION SELECT proof_key FROM claims WHERE game_id = ?1 AND proof_key IS NOT NULL').bind(g.id).all()).results.map((r) => r.k);
+    await env.DB.batch([...['finds', 'pings', 'players', 'messages', 'photos', 'teams', 'game_hosts', 'votes', 'stars', 'hints', 'claims'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE game_id = ?`).bind(g.id)),
       env.DB.prepare('DELETE FROM games WHERE id = ?').bind(g.id)]);
     for (const k of keys) {
       // A saved photo set or a copied game may still use the same picture.
@@ -480,11 +480,72 @@ function effectiveStatus(game) {
 //   replaced = the team submitted this photo again; only the newest answer counts
 const COUNTS = new Set(['auto', 'approved']);
 // 'spot' = Déjà View, 'snap' = Snap Judgment, 'trail' = Breadcrumbs, 'bingo' = Bingo.
-const KINDS = new Set(['spot', 'snap', 'trail', 'bingo']);
+const KINDS = new Set(['spot', 'snap', 'trail', 'bingo', 'land']); // 'land' = Land Grab
 // Games played with a list of things to photograph instead of the host's own photos: no location needed.
 const usesPrompts = (game) => game.kind === 'snap' || game.kind === 'bingo';
+const hasPromptList = (game) => usesPrompts(game) || game.kind === 'land';
 const packsFor = (kind) => (kind === 'bingo' ? BINGO_PACKS : PACKS);
 const packList = (kind, pack) => { const p = packsFor(kind)[pack]; return p ? p.prompts.map((x) => (Array.isArray(x) ? x : [x, 1])) : null; };
+// ---------- Land Grab ----------
+// The play area is cut into squares about a block across. Stand in one and do its photo task to take it.
+const LOCK_MS = 10 * 60000, HOT_MS = 8 * 60000, HOT_BONUS = 2;
+function pointInPoly(lat, lng, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [yi, xi] = poly[i], [yj, xj] = poly[j];
+    if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// The grid: the coarsest one that gives at least 12 squares inside the area (so teams keep meeting).
+function landGrid(boundary) {
+  if (!Array.isArray(boundary) || boundary.length < 3) return null;
+  const lats = boundary.map((p) => p[0]), lngs = boundary.map((p) => p[1]);
+  const south = Math.min(...lats), north = Math.max(...lats), west = Math.min(...lngs), east = Math.max(...lngs);
+  const h = haversine(south, west, north, west), w = haversine(south, west, south, east);
+  if (!(h > 0 && w > 0)) return null;
+  let best = null;
+  for (let n = 3; n <= 10; n++) {
+    const rows = h >= w ? n : Math.max(2, Math.round((n * h) / w)), cols = h >= w ? Math.max(2, Math.round((n * w) / h)) : n;
+    const dLat = (north - south) / rows, dLng = (east - west) / cols;
+    const inside = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (pointInPoly(north - (r + 0.5) * dLat, west + (c + 0.5) * dLng, boundary)) inside.push(r * cols + c);
+    best = { rows, cols, north, west, dLat, dLng, inside };
+    if (inside.length >= 12) break;
+  }
+  return best;
+}
+function cellAt(grid, lat, lng) {
+  const r = Math.floor((grid.north - lat) / grid.dLat), c = Math.floor((lng - grid.west) / grid.dLng);
+  if (r < 0 || c < 0 || r >= grid.rows || c >= grid.cols) return -1;
+  const i = r * grid.cols + c;
+  return (grid.inside ? grid.inside.includes(i) : grid.cells.some((x) => x.i === i)) ? i : -1;
+}
+// Which square is "hot" in each 8-minute slot: worth a bonus, so teams keep heading for the same place.
+function hotCells(grid, gameId) {
+  let seed = 7; for (const ch of gameId) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const out = [];
+  for (let k = 0; k < 40; k++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    let i = grid.inside[seed % grid.inside.length];
+    if (out.length && i === out[out.length - 1]) i = grid.inside[(grid.inside.indexOf(i) + 1) % grid.inside.length]; // never the same square twice running
+    out.push(i);
+  }
+  return out;
+}
+const hotNow = (land, startedAt, t) => (startedAt && t >= startedAt ? land.hot[Math.floor((t - startedAt) / HOT_MS) % land.hot.length] : -1);
+// Who holds each square, from the list of claims (oldest first).
+function landState(game, boundary, photos, claims) {
+  const grid = landGrid(boundary);
+  if (!grid) return null;
+  const cells = Object.fromEntries(grid.inside.map((i) => [i, { i, team_id: null, at: 0, changes: 0 }]));
+  for (const c of claims) { const x = cells[c.cell]; if (x) { x.prev = x.team_id; x.team_id = c.team_id; x.at = c.created_at; x.changes++; } }
+  // Each square has a task; when it changes hands it gets the next one, so nobody repeats a picture.
+  const tasks = photos.map((p) => p.id);
+  for (const x of Object.values(cells)) { x.task = tasks.length ? tasks[(x.i * 7 + x.changes) % tasks.length] : null; x.locked_until = x.team_id ? x.at + LOCK_MS : 0; }
+  return { rows: grid.rows, cols: grid.cols, north: grid.north, west: grid.west, dLat: grid.dLat, dLng: grid.dLng, cells: Object.values(cells), hot: hotCells(grid, game.id), hot_ms: HOT_MS, lock_ms: LOCK_MS };
+}
+
 // Bingo: every team gets the same squares in a different arrangement, so their lines differ.
 const LINE_POINTS = 3;
 function bingoFor(s, teamId) {
@@ -555,7 +616,7 @@ async function gameState(env, game) {
   const ver = [game.version || 0, effectiveStatus(game), game.ends_at, game.revealed_at, game.started_at].join('|');
   const hit = stateCache.get(game.id);
   if (hit && hit.ver === ver && now() - hit.at < STATE_TTL_MS) return hit.data;
-  const [teams, photos, finds, players, msgs, voteRows, starRows, hintRows] = await env.DB.batch([
+  const [teams, photos, finds, players, msgs, voteRows, starRows, hintRows, claimRows] = await env.DB.batch([
     env.DB.prepare('SELECT id, name, color FROM teams WHERE game_id = ? ORDER BY rowid').bind(game.id),
     env.DB.prepare('SELECT id, title, difficulty, points, hint, image_key, thumb_key FROM photos WHERE game_id = ? ORDER BY sort, rowid').bind(game.id),
     env.DB.prepare(`SELECT f.id, f.photo_id, f.team_id, f.player_id, f.status, f.lat, f.lng, f.accuracy_m, f.distance_m, f.proof_key,
@@ -567,6 +628,7 @@ async function gameState(env, game) {
     env.DB.prepare('SELECT find_id, COUNT(*) AS n FROM votes WHERE game_id = ? GROUP BY find_id').bind(game.id),
     env.DB.prepare('SELECT team_id, photo_id FROM stars WHERE game_id = ?').bind(game.id),
     env.DB.prepare('SELECT team_id, photo_id, text FROM hints WHERE game_id = ?').bind(game.id),
+    env.DB.prepare('SELECT c.id, c.cell, c.team_id, c.player_id, c.photo_id, c.proof_key, c.bonus, c.created_at, p.name AS player_name FROM claims c LEFT JOIN players p ON p.id = c.player_id WHERE c.game_id = ? ORDER BY c.created_at, c.rowid').bind(game.id),
   ]);
   // Snap Judgment: after the results, each vote for a team's picture is a point for that team.
   const votes = Object.fromEntries(voteRows.results.map((v) => [v.find_id, v.n]));
@@ -598,6 +660,18 @@ async function gameState(env, game) {
       reached_at: mine.length ? Math.max(...mine.map((f) => f.created_at)) + (game.kind === 'trail' ? HINT_COST_MS * hintRows.results.filter((h) => h.team_id === t.id).length : 0) : 0,
     };
   });
+  const land = game.kind === 'land' ? landState(game, game.boundary_geojson ? JSON.parse(game.boundary_geojson) : null, photos.results, claimRows.results) : null;
+  if (game.kind === 'land') {
+    // A point for each square held at the end, plus the bonuses for taking the hot square.
+    for (const t of scored) {
+      const mine = claimRows.results.filter((c) => c.team_id === t.id);
+      t.held = land ? land.cells.filter((c) => c.team_id === t.id).length : 0;
+      t.bonus = mine.reduce((n, c) => n + c.bonus, 0);
+      t.score = t.held + t.bonus; t.found = t.held; t.submitted = mine.length; t.sent = mine.length;
+      t.reached_at = mine.length ? mine[mine.length - 1].created_at : 0;
+      t.roster = t.roster.map((r) => ({ ...r, submitted: claimRows.results.filter((c) => c.player_name === r.name && c.team_id === t.id).length }));
+    }
+  }
   if (game.kind === 'bingo') {
     // A point for each square, three more for each finished line.
     const view = { photos: photos.results, finds: finds.results };
@@ -626,6 +700,7 @@ async function gameState(env, game) {
     messages: msgs.results,
     stars: starRows.results,
     hints: hintRows.results,
+    land, claims: claimRows.results,
   };
   stateCache.set(game.id, { at: now(), ver, data });
   return data;
@@ -676,6 +751,17 @@ function playerView(s, me, mates) {
     const race = teams.map((t) => ({ ...t, submitted: s.teams.find((x) => x.id === t.id).found }));
     return { game: s.game, teams: race, photos, finds, mates, events, messages, stars: [],
       trail: { total: tr.total, done: tr.done, current: tr.current?.id || null, hint: hint ? hint.text : null, hints: s.hints.filter((h) => h.team_id === me.team_id).length } };
+  }
+  if (s.game.kind === 'land') {
+    // Land Grab is played in the open: everyone sees the whole map and the score all game.
+    const open = teams.map((t) => { const x = s.teams.find((y) => y.id === t.id); return { ...t, score: x.score, held: x.held, bonus: x.bonus, submitted: x.held }; })
+      .sort((a, b) => b.score - a.score);
+    let lost = null; const holder = {};
+    for (const c of s.claims) { if (holder[c.cell] === me.team_id && c.team_id !== me.team_id) lost = c; holder[c.cell] = c.team_id; }
+    // After the results: every picture, square by square.
+    const album = revealed ? s.claims.filter((c) => c.proof_key).map((c) => ({ cell: c.cell, team_id: c.team_id, by: c.player_name, at: c.created_at, proof: `/img/${c.proof_key}`, task: s.photos.find((p) => p.id === c.photo_id)?.title || '' })) : [];
+    return { game: s.game, teams: open, photos: s.photos.map((p) => ({ id: p.id, title: p.title })), finds: [], mates, events: [], messages, stars: [],
+      land: s.land, lost: lost ? { team_id: lost.team_id, at: lost.created_at, cell: lost.cell } : null, album };
   }
   if (s.game.kind === 'bingo') {
     // Bingo is played in the open: everyone sees how many squares and lines each team has.
@@ -870,6 +956,37 @@ async function player(request, env, url) {
     return json({ ok: true });
   }
 
+  // Land Grab: take the square you are standing in by doing its photo task.
+  if (path === '/api/claim' && method === 'POST') {
+    const me = await playerFromToken(env, request);
+    if (!me) return json({ error: 'not_joined' }, 401);
+    const game = await gameById(env, me.game_id);
+    if (!game || game.kind !== 'land') return json({ error: 'not_joined' }, 401);
+    if (effectiveStatus(game) !== 'live') return json({ result: effectiveStatus(game) === 'ended' ? 'ended' : 'not_started' });
+    if (!me.team_id) return json({ error: "You're not on a team yet. Ask the host." }, 400);
+    const form = await request.formData();
+    const lat = Number(form.get('lat')), lng = Number(form.get('lng'));
+    if (!form.get('lat') || !Number.isFinite(lat) || !Number.isFinite(lng)) return json({ error: "We couldn't get your location. Please try again." }, 400);
+    if (!(form.get('proof') instanceof File)) return json({ error: 'Take a picture to claim the square.' }, 400);
+    const s = await gameState(env, game);
+    if (!s.land) return json({ error: 'The host needs to set the play area first.' }, 400);
+    const i = cellAt(s.land, lat, lng);
+    if (i < 0) return json({ result: 'outside' });
+    if (i !== Number(form.get('cell'))) return json({ result: 'moved' }); // they walked into another square while taking the picture
+    const cell = s.land.cells.find((c) => c.i === i);
+    if (cell.team_id === me.team_id) return json({ result: 'yours' });
+    if (cell.locked_until > now()) return json({ result: 'locked', until: cell.locked_until });
+    const bonus = hotNow(s.land, game.started_at, now()) === i ? HOT_BONUS : 0;
+    const proofKey = await putImage(env, form.get('proof'), 'proof');
+    // Two teams tapping at once: only the first one in the last ten minutes gets it.
+    const ins = await env.DB.prepare(`INSERT INTO claims (id, game_id, cell, team_id, player_id, photo_id, proof_key, bonus, created_at)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM claims WHERE game_id = ? AND cell = ? AND created_at > ?)`)
+      .bind(id(), game.id, i, me.team_id, me.id, cell.task, proofKey, bonus, now(), game.id, i, now() - LOCK_MS).run();
+    if (!ins.meta.changes) return json({ result: 'locked', until: now() + LOCK_MS });
+    await bump(env, game.id);
+    return json({ result: 'claimed', bonus, from: cell.team_id });
+  }
+
   // Breadcrumbs: a hint for the photo the team is looking for. The host's hint if they wrote one, otherwise which way to walk.
   if (path === '/api/hint' && method === 'POST') {
     const me = await playerFromToken(env, request);
@@ -1059,7 +1176,7 @@ async function admin(request, env, url, who) {
       stmts.push(env.DB.prepare('UPDATE games SET boundary_geojson = ? WHERE id = ?').bind(JSON.stringify(DEFAULT_BOUNDARY), g.id));
     }
     await env.DB.batch(stmts);
-    if (!prev && (kind === 'snap' || kind === 'bingo') && packList(kind, pack)) await addPrompts(env, g.id, kind === 'bingo' ? packList(kind, pack).sort(() => Math.random() - 0.5).slice(0, 16) : packList(kind, pack));
+    if (!prev && (kind === 'snap' || kind === 'bingo' || kind === 'land') && packList(kind, pack)) await addPrompts(env, g.id, kind === 'bingo' ? packList(kind, pack).sort(() => Math.random() - 0.5).slice(0, 16) : packList(kind, pack));
     return json({ ok: true, id: g.id, code: g.code });
   }
 
@@ -1106,9 +1223,17 @@ async function admin(request, env, url, who) {
   if (parts[0] === 'sets') return photoSets(request, env, parts, method, who, game);
   if (!game) return codeOf(request, url) ? json({ error: 'You can\'t run this game from this account.', not_host: true }, 403) : json({ game: null });
 
+  // Test servers only: make every claim in this game older, so tests don't have to wait out the 10-minute lock.
+  if (path === '/land-age' && method === 'POST' && env.DEV_LINKS) {
+    const { minutes } = await request.json().catch(() => ({}));
+    await env.DB.prepare('UPDATE claims SET created_at = created_at - ? WHERE game_id = ?').bind((Number(minutes) || 0) * 60000, game.id).run();
+    await bump(env, game.id);
+    return json({ ok: true });
+  }
+
   // Snap Judgment prompts: add one, or add a whole pack. They live with the photos, each with a drawn card as its picture.
   if (parts[0] === 'prompts' && method === 'POST') {
-    if (!usesPrompts(game)) return json({ error: 'This game uses photos, not prompts.' }, 400);
+    if (!hasPromptList(game)) return json({ error: 'This game uses photos, not prompts.' }, 400);
     const b = await request.json().catch(() => ({}));
     const list = b.pack ? packList(game.kind, b.pack) : [[String(b.text || '').trim().slice(0, 120), [1, 2, 3].includes(+b.difficulty) ? +b.difficulty : 1]];
     if (!list || !list[0][0]) return json({ error: 'Type what teams should photograph.' }, 400);
@@ -1121,7 +1246,7 @@ async function admin(request, env, url, who) {
 
   // Delete this game and everything in it. Pictures are left to the clean-up job, since photo sets may share them.
   if (path === '/game' && method === 'DELETE') {
-    await env.DB.batch(['finds', 'pings', 'players', 'messages', 'photos', 'teams', 'game_hosts', 'votes', 'stars', 'hints'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE game_id = ?`).bind(game.id))
+    await env.DB.batch(['finds', 'pings', 'players', 'messages', 'photos', 'teams', 'game_hosts', 'votes', 'stars', 'hints', 'claims'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE game_id = ?`).bind(game.id))
       .concat(env.DB.prepare('DELETE FROM games WHERE id = ?').bind(game.id)));
     stateCache.delete(game.id);
     return json({ ok: true });
@@ -1210,6 +1335,7 @@ async function admin(request, env, url, who) {
       if (teamsHidden(game)) return json({ error: game.teams_at ? 'Reveal the teams first, so everyone knows their team.' : 'Shuffle and reveal the teams first.' }, 400);
       // Starting twice would reset the clock, so only start a game that isn't live.
       if (['live', 'starting'].includes(effectiveStatus(game))) return json({ error: 'The game is already live.' }, 400);
+      if (game.kind === 'land' && !landGrid(game.boundary_geojson ? JSON.parse(game.boundary_geojson) : null)) return json({ error: 'Set the play area first. The app cuts it into squares.' }, 400);
       // The hunt opens after the countdown; the timer (if any) runs from then.
       const opens = now() + (b.countdown === 0 ? 0 : COUNTDOWN_MS); // countdown: 0 is for test scripts
       sets.push("status = 'live'", 'started_at = ?', 'ends_at = ?', 'revealed_at = NULL'); vals.push(opens, b.minutes ? opens + b.minutes * 60000 : game.autopilot ? opens + AUTOPILOT_MINUTES * 60000 : null);
@@ -1242,6 +1368,7 @@ async function admin(request, env, url, who) {
         env.DB.prepare('DELETE FROM votes WHERE game_id = ?').bind(game.id),
         env.DB.prepare('DELETE FROM stars WHERE game_id = ?').bind(game.id),
         env.DB.prepare('DELETE FROM hints WHERE game_id = ?').bind(game.id),
+        env.DB.prepare('DELETE FROM claims WHERE game_id = ?').bind(game.id),
       ]);
       sets.push("status = 'setup'", 'started_at = NULL', 'ends_at = NULL', 'revealed_at = NULL', 'announce_text = NULL', 'announce_at = NULL', 'teams_at = NULL', 'teams_ready = 0');
     }

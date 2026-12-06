@@ -646,3 +646,21 @@ body.snap [data-view="map"] { display: none; }
 .bingo button.wait { border-style: dashed; color: var(--muted); }
 .bingo button.line { border-color: var(--orange); box-shadow: 0 0 0 2px var(--orange); }
 .bingo-tip { text-align: center; margin-top: var(--sp-3); }
+
+/* Land Grab: the play area as a grid in team colours */
+.land-score { display: flex; gap: var(--sp-4); align-items: center; font-weight: 700; margin-bottom: var(--sp-3); }
+.land { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 3px; padding: 3px; background: #e5e3dc; border-radius: var(--r-sm); max-height: 52vh; margin: 0 auto var(--sp-3); }
+.land i { background: var(--white); border-radius: 3px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 1.1em; color: var(--white); min-height: 0; }
+.land i.off { background: transparent; }
+.land i.hot { color: var(--ink); box-shadow: inset 0 0 0 3px var(--yellow); }
+.land i.hot[style] { color: var(--white); }
+.land i.me { outline: 4px solid var(--ink); outline-offset: -4px; position: relative; }
+.land i.me::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 12px; height: 12px; border-radius: 50%; background: #1a73e8; border: 2px solid var(--white); }
+#vPhotos > #landBtn { width: 100%; }
+.land-sub { text-align: center; margin-top: var(--sp-2); }
+.land-holder { display: flex; align-items: center; gap: var(--sp-2); font-weight: 700; margin: 0; }
+.land-task { border: 2px solid var(--ink); border-radius: var(--r-sm); padding: var(--sp-5); font-size: var(--fs-title); font-weight: 800; line-height: 1.2; text-align: center; }
+.land-h { margin: var(--sp-5) 0 var(--sp-3); }
+.land-album { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.land-album figure { margin: 0; } .land-album img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-sm); background: #e5e5e5; }
+.land-album figcaption { font-size: var(--fs-small); margin-top: var(--sp-1); }

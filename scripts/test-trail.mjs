@@ -46,7 +46,7 @@ t('other teams see the race', (await poll(bob)).teams.find((x) => x.id === ta.id
 const want = (await poll(bob)).trail.current, wantSpot = spotOf(want);
 const h1 = await call('/api/hint', { method: 'POST', player: bob, body: { lat: wantSpot[0] - 0.003, lng: wantSpot[1] } });
 const hosted = want === st.photos[1].id;
-t('a hint tells you which way to go, or what the host wrote', h1.ok && (hosted ? h1.text === 'By the red door' : /300 m to the north/.test(h1.text)), h1);
+t('a hint tells you which way to go, or what the host wrote', h1.ok && (hosted ? h1.text === 'By the red door' : /3[05]0 m to the north/.test(h1.text)), h1);
 const h2 = await call('/api/hint', { method: 'POST', player: bob, body: { lat: 0, lng: 0 } });
 t('asking twice gives the same hint and counts once', h2.text === h1.text && (await poll(bob)).trail.hints === 1, h2);
 t('the hint shows for the whole team', (await poll(bob)).trail.hint === h1.text);

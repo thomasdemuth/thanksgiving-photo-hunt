@@ -428,7 +428,7 @@
     // Check every 4 s, or every 1.5 s in the lobby so everyone's countdown starts together.
     setInterval(() => { if (Date.now() - (S.lastPoll || 0) >= (phase() === 'lobby' ? 2500 : POLL_MS)) poll(); }, 500);
     setInterval(locTick, LOC_MS);
-    setInterval(() => { renderClock(); renderScreen(); renderLocBar(); }, 250);
+    setInterval(() => { renderClock(); renderScreen(); renderLocBar(); landTick(); }, 250);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { stopWatch(); return; }
       poll(); startWatch(); locTick();
@@ -584,7 +584,7 @@
     renderScreen();
     renderTop();
     const sig = JSON.stringify([S.data.finds.map((f) => [f.id, f.counted]), S.data.photos.map((p) => p.id + p.points + p.difficulty + (p.hint || '')),
-      S.data.teams.map((t) => [t.score, t.submitted, t.name, t.roster]), S.data.game.status, S.data.game.revealed, S.data.game.home, S.data.game.boundary, S.filter, S.diff, S.dense, S.data.trail, S.data.bingo, S.data.stars, S.locDenied, store.get('queue', []).length]);
+      S.data.teams.map((t) => [t.score, t.submitted, t.name, t.roster]), S.data.game.status, S.data.game.revealed, S.data.game.home, S.data.game.boundary, S.filter, S.diff, S.dense, S.data.trail, S.data.bingo, S.data.land, S.data.lost, S.landSig, S.data.stars, S.locDenied, store.get('queue', []).length]);
     if (!force && sig === S.sig) { if (S.view === 'map') updateMates(); return; }
     S.sig = sig;
     renderPhotos(); renderScores();
@@ -708,6 +708,20 @@
     const mate = team?.members?.find((n) => n !== me) || 'Ava';
     const home = S.data?.game.home;
     const teams = (S.data?.teams || []).slice(0, 3);
+    if (S.kind === 'land') return [
+      { part: 0, title: 'Take the map',
+        art: `<div class="ta-hunt">${taPic('🟥', 6)}${taPic('🟦', 220)}${taPic('⬜', 60)}</div><div class="ta-cap"><span class="bullet" style="background:${esc(color)}">${esc((team?.name || '?')[0])}</span>Most squares wins</div>`,
+        text: 'The play area is cut into squares. Walk into one, do its photo task, and it turns your team\'s color. The team holding the most squares when time is up wins.' },
+      { part: 0, title: 'You can take squares back',
+        art: `<div class="ta-end"><span class="ta-big">🚩</span><span class="ta-arrow">→</span><div class="ta-sign">🔒 10:00</div></div>`,
+        text: 'A square another team holds can be taken the same way. A square that was just taken is locked for 10 minutes, so there is no need to stand guard.' },
+      { part: 0, title: 'Head for the star',
+        art: `<div class="ta-end"><span class="ta-big">★</span><span class="ta-arrow">→</span><div class="ta-sign">+2</div></div>`,
+        text: 'One square at a time is the hot square. Taking it is worth 2 extra points. It moves every few minutes, so you will keep running into the other teams.' },
+      { part: 1, title: 'One button',
+        art: `<div class="ta-phone ta-detail">${taPic('🗺️', 120, 'wide')}<div class="ta-btn">Claim this square</div></div>`,
+        text: 'The map shows which square you are in. The button under it says what you can do there. No running needed: split up, walk, and plan.' },
+    ];
     if (S.kind === 'bingo') return [
       { part: 0, title: 'Fill your card',
         art: `<div class="ta-hunt">${taPic('🚪', 6)}${taPic('🐕', 120)}${taPic('⛲', 200)}</div><div class="ta-cap"><span class="bullet" style="background:${esc(color)}">${esc((team?.name || '?')[0])}</span>Find them with your team</div>`,
@@ -869,13 +883,13 @@
     const top = $('#top');
     if (!top || !S.data) return;
     const t = myTeam();
-    const total = S.data.trail ? S.data.trail.total : S.data.bingo ? S.data.bingo.cells.length : S.data.photos.length;
+    const total = S.data.trail ? S.data.trail.total : S.data.bingo ? S.data.bingo.cells.length : S.data.land ? S.data.land.cells.length : S.data.photos.length;
     const [ct, cc] = clockState();
     const sent = t?.submitted ?? 0;
     // Before the reveal the header only shows how many photos the team has submitted.
     const line = revealed()
       ? `<span><b>${t?.score ?? 0} pts</b> · ${rankText(S.data.teams.indexOf(t) + 1)} of ${S.data.teams.length} · ${t?.found ?? 0} counted</span>`
-      : `<span><b>${sent}</b> of ${total} ${S.data.trail || S.data.bingo ? 'found' : 'sent'}</span>`;
+      : `<span><b>${sent}</b> of ${total} ${S.data.land ? 'squares' : S.data.trail || S.data.bingo ? 'found' : 'sent'}</span>`;
     top.innerHTML = `
       <div class="top">
         <span class="team"><span class="bullet" style="background:${esc(t?.color)}">${esc((t?.name || '?')[0])}</span><span class="tn">${esc(t?.name)} team</span></span>
@@ -993,6 +1007,93 @@
     };
   }
 
+  // ---------- Land Grab ----------
+  // The play area as a grid in team colours. One button says what you can do in the square you're standing in.
+  const landNow = () => Date.now() + (S.offset || 0);
+  const mmss = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  function landWhere() {
+    const L = S.data?.land, f = S.fix;
+    if (!L || !f || Date.now() - f.at > 60000) return null;
+    const r = Math.floor((L.north - f.lat) / L.dLat), c = Math.floor((f.lng - L.west) / L.dLng);
+    if (r < 0 || c < 0 || r >= L.rows || c >= L.cols) return -1;
+    return L.cells.some((x) => x.i === r * L.cols + c) ? r * L.cols + c : -1;
+  }
+  const landHot = () => { const L = S.data.land, g = S.data.game; return g.status === 'live' && g.started_at && landNow() >= g.started_at ? L.hot[Math.floor((landNow() - g.started_at) / L.hot_ms) % L.hot.length] : -1; };
+  function landTick() {
+    if (S.kind !== 'land' || !S.data?.land || S.view !== 'photos') return;
+    const sig = [landWhere(), landHot(), S.data.land.cells.filter((c) => c.locked_until > landNow()).map((c) => c.i)].join('|');
+    if (sig !== S.landSig) { S.landSig = sig; renderAll(true); return; }
+    const b = $('#landBtn'); // only the countdown changes between redraws
+    if (b && b.dataset.until) { const t = b.querySelector('[data-t]'); if (t) t.textContent = mmss(b.dataset.until - landNow()); }
+  }
+  function renderLand(el) {
+    const L = S.data.land, g = S.data.game, live = g.status === 'live', myTeamId = S.data.me.team_id;
+    if (!L) { el.innerHTML = `${notes()}<div class="empty">The host hasn't set the play area yet.</div>`; return; }
+    const team = Object.fromEntries(S.data.teams.map((t) => [t.id, t])), byI = Object.fromEntries(L.cells.map((c) => [c.i, c]));
+    const here = landWhere(), hot = live ? landHot() : -1, now = landNow();
+    const free = L.cells.filter((c) => !c.team_id).length;
+    const grid = Array.from({ length: L.rows * L.cols }, (_, i) => {
+      const c = byI[i];
+      if (!c) return '<i class="off"></i>';
+      const locked = c.team_id && c.locked_until > now && live;
+      return `<i class="${i === here ? 'me' : ''} ${i === hot ? 'hot' : ''}" ${c.team_id ? `style="background:${esc(team[c.team_id]?.color || '#999')}"` : ''}>${i === hot ? '★' : locked ? '🔒' : ''}</i>`;
+    }).join('');
+    const cell = here >= 0 ? byI[here] : null, holder = cell?.team_id ? team[cell.team_id] : null;
+    let btn, sub = '';
+    if (revealed() || g.status === 'ended') btn = '';
+    else if (!live) btn = '<div class="note info">You can take squares once the game starts.</div>';
+    else if (here === null) btn = '<button class="btn-big" id="landBtn" disabled>Finding where you are…</button>';
+    else if (here < 0) btn = '<button class="btn-big" id="landBtn" disabled>Walk into the play area</button>';
+    else if (cell.team_id === myTeamId) btn = `<button class="btn-big" id="landBtn" disabled ${cell.locked_until > now ? `data-until="${cell.locked_until}"` : ''}>This square is yours${cell.locked_until > now ? ` · safe for <span data-t>${mmss(cell.locked_until - now)}</span>` : ''}</button>`;
+    else if (holder && cell.locked_until > now) btn = `<button class="btn-big" id="landBtn" disabled data-until="${cell.locked_until}">${esc(holder.name)}'s square · locked for <span data-t>${mmss(cell.locked_until - now)}</span></button>`;
+    else btn = `<button class="btn-primary btn-big" id="landBtn">${holder ? `Take this square from ${esc(holder.name)}` : 'Claim this square'}${here === hot ? ' ★' : ''}</button>`;
+    if (live) {
+      const lost = S.data.lost, mins = lost ? Math.max(0, Math.round((now - lost.at) / 60000)) : 0;
+      sub = here === hot && cell && cell.team_id !== myTeamId ? 'This is the hot square: 2 extra points for taking it now.'
+        : hot >= 0 ? `★ is the hot square, worth 2 extra points. It moves every ${Math.round(L.hot_ms / 60000)} minutes.` : '';
+      if (lost && mins < 10) sub = `${esc(team[lost.team_id]?.name || 'Another team')} took a square from you ${mins ? `${mins} minute${mins > 1 ? 's' : ''} ago` : 'just now'}.`;
+    }
+    const album = revealed() && (S.data.album || []).length ? `<h2 class="land-h">Every picture</h2><div class="land-album">${S.data.album.map((a) => `
+        <figure><img src="${esc(a.proof)}" alt="" loading="lazy"><figcaption><span class="bullet" style="background:${esc(team[a.team_id]?.color)}">${esc((team[a.team_id]?.name || '?')[0])}</span> ${esc(a.task)}${a.by ? ` · ${esc(a.by)}` : ''}</figcaption></figure>`).join('')}</div>` : '';
+    el.innerHTML = `${notes()}
+      <div class="land-score">${S.data.teams.filter((t) => t.players || t.held).map((t) => `<span><span class="bullet" style="background:${esc(t.color)}">${esc(t.name[0])}</span> ${t.score ?? 0}</span>`).join('')}<span class="grow"></span><span class="small muted">${free} free</span></div>
+      <div class="land" style="--cols:${L.cols};aspect-ratio:${L.cols}/${L.rows}">${grid}</div>
+      ${btn}${sub ? `<p class="small muted land-sub">${sub}</p>` : ''}${album}`;
+    const b = $('#landBtn');
+    if (b && !b.disabled) b.onclick = () => {
+      const task = S.data.photos.find((p) => p.id === cell.task);
+      sheet(`<p class="land-holder">${holder ? `<span class="bullet" style="background:${esc(holder.color)}">${esc(holder.name[0])}</span> ${esc(holder.name)} holds this square` : 'Nobody holds this square yet'}</p>
+        <div class="land-task">${esc(task?.title || 'A picture of your team here')}</div>
+        <button class="btn-primary btn-big" id="landPic">📸 Take the picture</button><button class="btn-big" data-close>Back to the map</button>`);
+      $('#landPic').onclick = () => { S.warm = getFix(15000, 30); S.pending = { land: true, cell: here }; $('#cam').value = ''; $('#cam').click(); };
+    };
+  }
+  async function landClaim(file) {
+    const { cell } = S.pending;
+    sheet('<div class="spinner"></div><h2>Claiming the square…</h2><p class="muted">Stay where you are for a few seconds.</p>');
+    const ok = '<button class="btn-primary btn-big" data-close>OK</button>';
+    const proof = await shrink(file, 900, 0.6).catch(() => null);
+    let fix; try { fix = await S.warm; } catch { fix = S.fix && Date.now() - S.fix.at < 90000 ? S.fix : await getFix(10000, 50).catch(() => null); }
+    if (!fix || !proof) { sheet(`<div class="emoji">📍</div><h2>${fix ? "That picture didn't work" : "We couldn't find your location"}</h2><p class="muted">Try again.</p>${ok}`); return; }
+    const fd = new FormData();
+    fd.append('lat', fix.lat); fd.append('lng', fix.lng); fd.append('acc', fix.acc ?? ''); fd.append('cell', cell); fd.append('proof', proof, 'proof.jpg');
+    let r;
+    try { r = await api('/api/claim', fd, { timeout: 30000 }); }
+    catch (e) { if (!e.handled) sheet(`<div class="emoji">${e.server ? '😕' : '📶'}</div><h2>${e.server ? esc(e.message) : 'No signal right now'}</h2>${e.server ? '' : '<p class="muted">Squares can only be taken with a signal. Try again in a moment.</p>'}${ok}`); return; }
+    const msgs = {
+      claimed: `<div class="emoji">🚩</div><h1>It's yours!</h1><p class="muted">${r.bonus ? `That was the hot square: ${r.bonus} extra points. ` : ''}The square is safe for 10 minutes.</p>${ok}`,
+      locked: `<div class="emoji">🔒</div><h2>Just too late</h2><p class="muted">Another team took this square first. It is locked for a few minutes.</p>${ok}`,
+      yours: `<div class="emoji">✅</div><h2>Your team already holds this square.</h2>${ok}`,
+      moved: `<div class="emoji">🧭</div><h2>You walked into another square</h2><p class="muted">Check the map and try again from there.</p>${ok}`,
+      outside: `<div class="emoji">🚧</div><h2>You're outside the play area</h2>${ok}`,
+      not_started: `<div class="emoji">⏰</div><h2>The game hasn't started yet.</h2>${ok}`,
+      ended: `<div class="emoji">🏁</div><h2>The game is over.</h2>${ok}`,
+    };
+    sheet(msgs[r.result] || `<div class="emoji">😕</div><h2>Something went wrong. Please try again.</h2>${ok}`);
+    if (r.result === 'claimed') confetti();
+    poll(true);
+  }
+
   // Bingo: a card of things to find. Tap a square to take its picture; a finished line gets an orange outline.
   function renderBingo(el) {
     const b = S.data.bingo, byId = Object.fromEntries(S.data.photos.map((p) => [p.id, p]));
@@ -1012,6 +1113,7 @@
     const el = $('#vPhotos');
     if (S.data.trail && !revealed()) { renderTrail(el); return; }
     if (S.data.bingo && !revealed()) { renderBingo(el); return; }
+    if (S.kind === 'land') { renderLand(el); return; }
     const photos = S.data.photos;
     const snap = noLoc();
     if (S.filter === 'star' && revealed()) S.filter = 'todo';
@@ -1140,7 +1242,7 @@
   // ---------- check-in ----------
   function onPhotoTaken(ev) {
     const file = ev.target.files[0];
-    if (file && S.pending) checkIn(file);
+    if (file && S.pending?.land) landClaim(file); else if (file && S.pending) checkIn(file);
   }
 
   async function checkIn(file) {
@@ -1281,9 +1383,9 @@
       : '<div class="small muted">No players yet</div>';
     el.innerHTML = `
       ${winner ? `<div class="winner" style="background:${esc(winner.color)}"><h1>🏆 ${esc(winner.name)} team wins!</h1><p>${winner.score} points${S.data.teams[1]?.score === winner.score ? ' · tied, but got there first' : ''}</p></div>` : ''}
-      ${!show && S.data.bingo ? '<div class="note info notes"><b>The cards so far.</b> Each number is how many squares a team has filled.</div>' : !show && S.data.trail ? '<div class="note info notes"><b>The race so far.</b> Each number is how many photos a team has found.</div>' : !show ? `<div class="note info notes">🤫 <b>Points are secret until the end.</b> ${g.status === 'ended' ? 'The results will be revealed at home base.' : 'For now you can see how many photos everyone has sent.'}</div>` : ''}
+      ${!show && S.kind === 'land' ? '<div class="note info notes"><b>The map so far.</b> Each number is how many squares a team holds right now.</div>' : !show && S.data.bingo ? '<div class="note info notes"><b>The cards so far.</b> Each number is how many squares a team has filled.</div>' : !show && S.data.trail ? '<div class="note info notes"><b>The race so far.</b> Each number is how many photos a team has found.</div>' : !show ? `<div class="note info notes">🤫 <b>Points are secret until the end.</b> ${g.status === 'ended' ? 'The results will be revealed at home base.' : 'For now you can see how many photos everyone has sent.'}</div>` : ''}
       <div class="card">
-        <h2>${show ? 'Final scores' : S.data.bingo ? 'Squares filled' : S.data.trail ? 'Photos found' : 'Photos sent'}</h2>
+        <h2>${show ? 'Final scores' : S.kind === 'land' ? 'Squares held' : S.data.bingo ? 'Squares filled' : S.data.trail ? 'Photos found' : 'Photos sent'}</h2>
         ${S.data.teams.map((t, i) => `
           <div class="score-row ${t.id === S.data.me.team_id ? 'me' : ''}">
             ${show ? `<span class="rank">${i + 1}</span>` : ''}
