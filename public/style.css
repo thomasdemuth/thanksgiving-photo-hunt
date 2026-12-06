@@ -634,3 +634,15 @@ body.snap [data-view="map"] { display: none; }
 #vPhotos > #hereBtn, #vPhotos > #hintBtn { width: 100%; margin-top: var(--sp-2); }
 .trail-end { text-align: center; padding: var(--sp-5, 2rem) 0; }
 #vPhotos > #hintBtn { text-align: center; }
+
+/* Bingo: a card of things to find */
+.bingo-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: var(--sp-3); font-size: var(--fs-title); }
+.bingo-top .muted { font-size: var(--fs-small); }
+.bingo { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: var(--sp-2); }
+.bingo button { aspect-ratio: 1; min-height: 0; padding: var(--sp-1); border: 2px solid var(--ink); border-radius: var(--r-sm); background: var(--white) center / cover; font-size: var(--fs-small); font-weight: 700; line-height: 1.2; display: flex; align-items: center; justify-content: center; text-align: center; position: relative; overflow: hidden; }
+.bingo button.got { background-color: var(--ink); color: var(--white); }
+.bingo button.got span { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; background: rgba(0,0,0,.6); font-size: .7em; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bingo button.got::after { content: "✓"; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--ok); color: var(--white); font-size: 13px; line-height: 20px; }
+.bingo button.wait { border-style: dashed; color: var(--muted); }
+.bingo button.line { border-color: var(--orange); box-shadow: 0 0 0 2px var(--orange); }
+.bingo-tip { text-align: center; margin-top: var(--sp-3); }

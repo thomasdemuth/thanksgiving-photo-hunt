@@ -401,13 +401,13 @@
           <details class="card sec fold" id="setsSec"><summary><h2>Photo sets</h2><span class="sum" id="setsSum"></span></summary><div id="setsCard"><p class="small muted">Loading…</p></div></details>
           <details class="card sec fold" id="adminsSec"><summary><h2>Admins</h2><span class="sum" id="adminsSum"></span></summary><div id="adminsCard"><p class="small muted">Loading…</p></div></details>
         </div>
-        ${game.kind === 'snap' ? `<section class="card stack sec">
-          <h2>Prompts <span class="count">${photos.length}</span></h2>
-          <p class="small muted">What teams have to photograph. Everyone votes on the pictures at the end.</p>
+        ${game.kind === 'snap' || game.kind === 'bingo' ? `<section class="card stack sec">
+          <h2>${game.kind === 'bingo' ? 'Squares' : 'Prompts'} <span class="count">${photos.length}</span></h2>
+          <p class="small muted">${game.kind === 'bingo' ? 'Things to find. The card uses the first 16 (or 9 if there are fewer). Every team gets them in a different arrangement.' : 'What teams have to photograph. Everyone votes on the pictures at the end.'}</p>
           <form id="promptForm" class="row"><input id="promptText" class="grow" maxlength="120" placeholder="e.g. Your whole team off the ground" aria-label="New prompt"><button class="btn-primary">Add</button></form>
           <div class="row"><select id="packSel" aria-label="Pack"></select><button class="btn-small" id="packAdd">Add this pack</button></div>
         </section>` : ''}
-        <section class="card stack sec"${game.kind === 'snap' ? ' hidden' : ''}>
+        <section class="card stack sec"${game.kind === 'snap' || game.kind === 'bingo' ? ' hidden' : ''}>
           <h2>Photos <span class="count">${photos.length}</span></h2>
           <p class="small muted">${counts[0]} easy · ${counts[1]} medium · ${counts[2]} hard</p>
           ${photos.length > 30 ? `<div class="note"><b>${photos.length} is a lot to look through on a phone.</b> 12 to 25 photos is plenty for an hour. With more, teams spend the game scrolling instead of hunting.</div>` : photos.length < 12 ? '<p class="small muted">12 to 25 photos works best for an hour.</p>' : ''}
@@ -443,7 +443,7 @@
     $('#files').onchange = (e) => upload([...e.target.files]);
     if ($('#promptForm')) {
       $('#promptForm').onsubmit = async (e) => { e.preventDefault(); const text = $('#promptText').value.trim(); if (!text) return; await api('/prompts', 'POST', { text }); await refresh(); renderSetup(); };
-      api('/packs').then((r) => { if ($('#packSel')) $('#packSel').innerHTML = r.packs.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.count})</option>`).join(''); }).catch(() => {});
+      api('/packs?kind=' + A.d.game.kind).then((r) => { if ($('#packSel')) $('#packSel').innerHTML = r.packs.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.count})</option>`).join(''); }).catch(() => {});
       $('#packAdd').onclick = async () => { await api('/prompts', 'POST', { pack: $('#packSel').value }); await refresh(); renderSetup(); };
     }
     bindRows();

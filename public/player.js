@@ -50,8 +50,9 @@
   };
   if (store.get('big')) document.body.classList.add('big');
   // Snap Judgment never uses location, so it never asks for it.
-  const setKind = (k) => { if (k && k !== S.kind) { S.kind = k; store.set('kind', k); } document.body.classList.toggle('snap', S.kind === 'snap'); };
-  const noLoc = () => S.kind === 'snap';
+  const setKind = (k) => { if (k && k !== S.kind) { S.kind = k; store.set('kind', k); } document.body.classList.toggle('snap', noLoc()); };
+  // Snap Judgment and Bingo are lists of things to photograph: no location, no map.
+  const noLoc = () => S.kind === 'snap' || S.kind === 'bingo';
   setKind(store.get('kind', ''));
 
   // ---------- network ----------
@@ -583,7 +584,7 @@
     renderScreen();
     renderTop();
     const sig = JSON.stringify([S.data.finds.map((f) => [f.id, f.counted]), S.data.photos.map((p) => p.id + p.points + p.difficulty + (p.hint || '')),
-      S.data.teams.map((t) => [t.score, t.submitted, t.name, t.roster]), S.data.game.status, S.data.game.revealed, S.data.game.home, S.data.game.boundary, S.filter, S.diff, S.dense, S.data.trail, S.data.stars, S.locDenied, store.get('queue', []).length]);
+      S.data.teams.map((t) => [t.score, t.submitted, t.name, t.roster]), S.data.game.status, S.data.game.revealed, S.data.game.home, S.data.game.boundary, S.filter, S.diff, S.dense, S.data.trail, S.data.bingo, S.data.stars, S.locDenied, store.get('queue', []).length]);
     if (!force && sig === S.sig) { if (S.view === 'map') updateMates(); return; }
     S.sig = sig;
     renderPhotos(); renderScores();
@@ -707,6 +708,20 @@
     const mate = team?.members?.find((n) => n !== me) || 'Ava';
     const home = S.data?.game.home;
     const teams = (S.data?.teams || []).slice(0, 3);
+    if (S.kind === 'bingo') return [
+      { part: 0, title: 'Fill your card',
+        art: `<div class="ta-hunt">${taPic('🚪', 6)}${taPic('🐕', 120)}${taPic('⛲', 200)}</div><div class="ta-cap"><span class="bullet" style="background:${esc(color)}">${esc((team?.name || '?')[0])}</span>Find them with your team</div>`,
+        text: 'You play on a team. Your card has things to find, like <b>a red door</b>. Go outside, find one, and take its picture to fill the square.' },
+      { part: 0, title: 'Lines score more',
+        art: `<div class="ta-end"><span class="ta-big">▦</span><span class="ta-arrow">→</span><div class="ta-sign">Line!</div><span class="ta-arrow">→</span><span class="ta-big">🏆</span></div>`,
+        text: 'Each square is a point. A full row, column or diagonal is a line, worth 3 more. Every team has the same things in different places.' },
+      { part: 0, title: 'A full card ends the game',
+        art: `<div class="ta-end"><div class="ta-sign">0:00 left</div><span class="ta-arrow">→</span><span class="ta-big">🏁</span></div>`,
+        text: 'The game is over when time is up, or when a team fills every square. The team with the most points wins.' },
+      { part: 1, title: 'Tap a square',
+        art: `<div class="ta-phone ta-detail">${taPic('🚪', 6, 'wide')}<div class="ta-btn">📸 Take the picture</div></div>`,
+        text: 'Tap a square, then <b>📸 Take the picture</b>. Got a better one later? Open the square and send it again. Tap <b>?</b> at the top to see this guide again.' },
+    ];
     if (S.kind === 'trail') return [
       { part: 0, title: 'Follow the trail',
         art: `<div class="ta-hunt">${taPic('🏛️', 28)}<span class="ta-arrow">→</span>${taPic('🌳', 120)}<span class="ta-arrow">→</span>${taPic('🏁', 6)}</div>`,
@@ -854,13 +869,13 @@
     const top = $('#top');
     if (!top || !S.data) return;
     const t = myTeam();
-    const total = S.data.trail ? S.data.trail.total : S.data.photos.length;
+    const total = S.data.trail ? S.data.trail.total : S.data.bingo ? S.data.bingo.cells.length : S.data.photos.length;
     const [ct, cc] = clockState();
     const sent = t?.submitted ?? 0;
     // Before the reveal the header only shows how many photos the team has submitted.
     const line = revealed()
       ? `<span><b>${t?.score ?? 0} pts</b> · ${rankText(S.data.teams.indexOf(t) + 1)} of ${S.data.teams.length} · ${t?.found ?? 0} counted</span>`
-      : `<span><b>${sent}</b> of ${total} ${S.data.trail ? 'found' : 'sent'}</span>`;
+      : `<span><b>${sent}</b> of ${total} ${S.data.trail || S.data.bingo ? 'found' : 'sent'}</span>`;
     top.innerHTML = `
       <div class="top">
         <span class="team"><span class="bullet" style="background:${esc(t?.color)}">${esc((t?.name || '?')[0])}</span><span class="tn">${esc(t?.name)} team</span></span>
@@ -978,11 +993,27 @@
     };
   }
 
+  // Bingo: a card of things to find. Tap a square to take its picture; a finished line gets an orange outline.
+  function renderBingo(el) {
+    const b = S.data.bingo, byId = Object.fromEntries(S.data.photos.map((p) => [p.id, p]));
+    if (!b.size) { el.innerHTML = `${notes()}<div class="empty">The card isn't ready yet.</div>`; return; }
+    const inLine = new Set(b.lines.flat());
+    el.innerHTML = `${notes()}
+      <div class="bingo-top"><b>${b.lines.length} line${b.lines.length === 1 ? '' : 's'}</b><span class="muted">${b.done} of ${b.cells.length} found</span></div>
+      <div class="bingo" style="--n:${b.size}">${b.cells.map((id, i) => {
+        const p = byId[id], f = findFor(id), q = !f && queuedFor(id);
+        return `<button class="${f ? 'got' : q ? 'wait' : ''} ${inLine.has(i) ? 'line' : ''}" data-photo="${esc(id)}" ${f && f.proof ? `style="background-image:url('${esc(f.proof)}')"` : ''}><span>${esc(p?.title || '')}</span></button>`;
+      }).join('')}</div>
+      <p class="small muted bingo-tip">${S.data.game.status === 'live' ? 'Tap a square to take its picture.' : S.data.game.status === 'setup' ? 'You can fill squares once the game starts.' : 'The game is over.'}</p>`;
+    el.querySelectorAll('[data-photo]').forEach((x) => x.onclick = () => openDetail(x.dataset.photo));
+  }
+
   function renderPhotos() {
     const el = $('#vPhotos');
     if (S.data.trail && !revealed()) { renderTrail(el); return; }
+    if (S.data.bingo && !revealed()) { renderBingo(el); return; }
     const photos = S.data.photos;
-    const snap = S.data.game.kind === 'snap';
+    const snap = noLoc();
     if (S.filter === 'star' && revealed()) S.filter = 'todo';
     const byDiff = S.diff ? photos.filter((p) => p.difficulty === S.diff) : photos;
     const done = byDiff.filter((p) => isSent(p.id)), todo = byDiff.filter((p) => !isSent(p.id));
@@ -1044,13 +1075,13 @@
     if (!p) { closeDetail(); return; }
     const f = findFor(p.id);
     const live = S.data.game.status === 'live';
-    const snap = S.data.game.kind === 'snap'; // photo prompts, voted on after the results
+    const snap = noLoc(), bingo = S.kind === 'bingo'; // photo prompts
     if (snap && revealed()) { renderGallery(p, el); return; }
     const others = revealed() ? S.data.teams.filter((t) => t.id !== S.data.me.team_id && S.data.finds.some((x) => x.photo_id === p.id && x.team_id === t.id && x.counted)) : [];
     let action;
     if (f && revealed()) action = f.counted ? `<div class="note good"><b>✓ Counted!</b> ${f.player_name ? 'Sent by ' + byWho(f) : 'Added by the judge'}.</div>` : `<div class="note"><b>✕ Didn't count.</b> Sent by ${byWho(f)}, but it wasn't the right spot.</div>`;
     else if (!f && queuedFor(p.id)) action = `<div class="note">📶 <b>Saved on your phone.</b> It will send by itself when you have signal.</div>`;
-    else if (f) action = `<div class="note good"><b>✓ Sent</b> by ${byWho(f)} at ${timeText(f.created_at)}. ${snap ? 'Everyone votes on the pictures when time is up.' : "You'll find out if it counted at the end."}</div>
+    else if (f) action = `<div class="note good"><b>✓ Sent</b> by ${byWho(f)} at ${timeText(f.created_at)}. ${bingo ? 'That square is filled.' : snap ? 'Everyone votes on the pictures when time is up.' : "You'll find out if it counted at the end."}</div>
       ${live ? `<button class="btn-ghost" id="againBtn">${snap ? 'Got a better one? Send it again' : 'Wrong spot? Send it again'}</button>` : ''}`;
     else if (live) action = snap ? '<button class="btn-primary btn-big" id="foundBtn">📸 Take the picture</button>'
       : `<button class="btn-primary btn-big" id="foundBtn">📸 I found it! Take the picture</button>
@@ -1096,7 +1127,7 @@
         const t = team(f.team_id), mine = f.team_id === S.data.me.team_id;
         return `<figure class="gal"><img src="${esc(f.proof)}" alt="${esc(t.name)} team's picture" loading="lazy">
           <figcaption><span class="swatch" style="background:${esc(t.color)}"></span><b>${esc(t.name)}</b>${f.player_name ? ' · ' + esc(f.player_name) : ''}<span class="grow"></span>${f.votes ? `<b>${f.votes} vote${f.votes === 1 ? '' : 's'}</b>` : ''}</figcaption>
-          ${mine ? '' : myVote === f.id ? '<div class="note good"><b>✓ Your vote</b></div>' : `<button class="btn-primary" data-vote="${esc(f.id)}">Vote for this one</button>`}</figure>`;
+          ${mine ? '' : myVote === f.id ? '<div class="note good"><b>✓ Your vote</b></div>' : S.kind === 'bingo' ? '' : `<button class="btn-primary" data-vote="${esc(f.id)}">Vote for this one</button>`}</figure>`;
       }).join('') : '<div class="note info">Nobody sent a picture for this one.</div>'}`;
     $('#backBtn').onclick = () => closeDetail();
     el.querySelectorAll('[data-vote]').forEach((b) => b.onclick = async () => {
@@ -1113,7 +1144,7 @@
   }
 
   async function checkIn(file) {
-    const snap = S.data.game.kind === 'snap';
+    const snap = noLoc();
     sheet(snap ? '<div class="spinner"></div><h2>Sending…</h2>' : `<div class="spinner"></div><h2>Getting your location…</h2><p class="muted">Hold still for a few seconds.</p>`);
     let proof = null;
     if (file) proof = await shrink(file, 900, 0.6).catch(() => null);
@@ -1198,7 +1229,7 @@
     }
     const back = '<button class="btn-primary btn-big" data-close data-back>Back to photos</button>';
     const msgs = {
-      submitted: `<div class="emoji">📸</div><h1>Sent!</h1><p class="muted">${S.data.game.kind === 'snap' ? 'Your picture is in. Everyone votes on the pictures when time is up.' : "Your picture and location are in. You'll find out what counted when the results are revealed at the end."}</p>${back}`,
+      submitted: `<div class="emoji">📸</div><h1>Sent!</h1><p class="muted">${r.full ? 'That fills the whole card. Game over!' : S.kind === 'bingo' ? `Square filled. ${r.lines ? `Your team has ${r.lines} line${r.lines > 1 ? 's' : ''}.` : 'A full row, column or diagonal makes a line.'}` : S.kind === 'snap' ? 'Your picture is in. Everyone votes on the pictures when time is up.' : "Your picture and location are in. You'll find out what counted when the results are revealed at the end."}</p>${back}`,
       already: `<div class="emoji">✅</div><h2>Your team already sent this one.</h2><p class="muted">Only one answer per team counts. Sending yours replaces your teammate's, even if theirs was right.</p>
         ${back}<button class="btn-big" id="replaceBtn">Send mine instead</button>`,
       found: `<div class="emoji">📍</div><h1>That's the spot!</h1><p class="muted">${r.done} of ${r.total} found. Here comes the next one.</p><button class="btn-primary btn-big" data-close>Next photo</button>`,
@@ -1250,9 +1281,9 @@
       : '<div class="small muted">No players yet</div>';
     el.innerHTML = `
       ${winner ? `<div class="winner" style="background:${esc(winner.color)}"><h1>🏆 ${esc(winner.name)} team wins!</h1><p>${winner.score} points${S.data.teams[1]?.score === winner.score ? ' · tied, but got there first' : ''}</p></div>` : ''}
-      ${!show && S.data.trail ? '<div class="note info notes"><b>The race so far.</b> Each number is how many photos a team has found.</div>' : !show ? `<div class="note info notes">🤫 <b>Points are secret until the end.</b> ${g.status === 'ended' ? 'The results will be revealed at home base.' : 'For now you can see how many photos everyone has sent.'}</div>` : ''}
+      ${!show && S.data.bingo ? '<div class="note info notes"><b>The cards so far.</b> Each number is how many squares a team has filled.</div>' : !show && S.data.trail ? '<div class="note info notes"><b>The race so far.</b> Each number is how many photos a team has found.</div>' : !show ? `<div class="note info notes">🤫 <b>Points are secret until the end.</b> ${g.status === 'ended' ? 'The results will be revealed at home base.' : 'For now you can see how many photos everyone has sent.'}</div>` : ''}
       <div class="card">
-        <h2>${show ? 'Final scores' : S.data.trail ? 'Photos found' : 'Photos sent'}</h2>
+        <h2>${show ? 'Final scores' : S.data.bingo ? 'Squares filled' : S.data.trail ? 'Photos found' : 'Photos sent'}</h2>
         ${S.data.teams.map((t, i) => `
           <div class="score-row ${t.id === S.data.me.team_id ? 'me' : ''}">
             ${show ? `<span class="rank">${i + 1}</span>` : ''}

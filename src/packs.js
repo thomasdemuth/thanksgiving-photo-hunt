@@ -1,6 +1,18 @@
 // Ready-made prompt packs for Snap Judgment. Each prompt is [text, difficulty 1-3].
 // Prompts must work anywhere, be safe for any age unless the pack says otherwise, and never ask
 // anyone to bother strangers, go on private property, or do anything risky.
+// Bingo packs: things to spot and photograph. Short enough to fit a square, common enough to find
+// in an hour, and never a person who hasn't agreed to be in the picture.
+export const BINGO_PACKS = {
+  city: { name: 'City streets', prompts: ['A red door', 'A dog in a coat', 'Street art', 'A bike with a basket', 'A clock', 'A statue', 'Two matching cars', 'A fountain',
+    'A spiral stair', 'A yellow flower', 'A bridge', 'A weather vane', 'A blue sign', 'A cat in a window', 'The number 42', 'A flag', 'A bench with a view', 'A round window', 'A tree taller than a house', 'Something upside down'] },
+  park: { name: 'Park', prompts: ['A feather', 'A leaf bigger than a hand', 'A bird on the ground', 'A tree you can hug', 'Something red that grew', 'A bench', 'A dog', 'A puddle or pond',
+    'A pine cone or seed', 'A stick shaped like a letter', 'A smooth stone', 'A flower', 'A bridge or stepping stone', 'A bug', 'A cloud shaped like an animal', 'A path that forks', 'Moss', 'A nest or a hole', 'A shadow of your team', 'Something that floats'] },
+  neighborhood: { name: 'Neighborhood', prompts: ['A blue front door', 'A garden gnome', 'A house number over 100', 'A mailbox', 'A basketball hoop', 'A porch swing or chair', 'A cat', 'A bike',
+    'A wreath or door sign', 'A chimney', 'A fire hydrant', 'A fence you can see through', 'Wind chimes', 'A flag', 'A bird feeder', 'A car the same color as a teammate\'s shirt', 'A street sign with a name on it', 'A tree in bloom or in color', 'A stone wall', 'A window box'] },
+  team: { name: 'Team day', prompts: ['A team selfie with a landmark', 'A coffee cup', 'The company color in the wild', 'A door that says Push', 'Something older than the company', 'A sign with a typo', 'A dog', 'A bike rack',
+    'Public art', 'A clock', 'A reflection of all of you', 'A staircase', 'Something round', 'A plant growing where it should not', 'The tallest thing nearby', 'A map', 'A bench', 'Something yellow', 'A number above 500', 'A bridge or tunnel'] },
+};
 export const PACKS = {
   friends: { name: 'Friends', prompts: [
     ['Your whole team off the ground at once', 2], ['The worst parking job you can find', 1], ['Something older than all of you put together', 2],

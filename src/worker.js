@@ -1,7 +1,7 @@
 // One Worker serving the JSON API and photos.
 // Static files in /public are served by Cloudflare before this runs.
 
-import { PACKS, promptCard } from './packs.js';
+import { PACKS, BINGO_PACKS, promptCard } from './packs.js';
 
 const DEFAULT_TEAMS = [
   ['Red', '#ee352e'], ['Blue', '#0039a6'], ['Green', '#00933c'], ['Orange', '#e8590c'],
@@ -479,8 +479,31 @@ function effectiveStatus(game) {
 //   approved / rejected = the judge's call
 //   replaced = the team submitted this photo again; only the newest answer counts
 const COUNTS = new Set(['auto', 'approved']);
-// 'spot' = Déjà View, 'snap' = Snap Judgment, 'trail' = Breadcrumbs.
-const KINDS = new Set(['spot', 'snap', 'trail']);
+// 'spot' = Déjà View, 'snap' = Snap Judgment, 'trail' = Breadcrumbs, 'bingo' = Bingo.
+const KINDS = new Set(['spot', 'snap', 'trail', 'bingo']);
+// Games played with a list of things to photograph instead of the host's own photos: no location needed.
+const usesPrompts = (game) => game.kind === 'snap' || game.kind === 'bingo';
+const packsFor = (kind) => (kind === 'bingo' ? BINGO_PACKS : PACKS);
+const packList = (kind, pack) => { const p = packsFor(kind)[pack]; return p ? p.prompts.map((x) => (Array.isArray(x) ? x : [x, 1])) : null; };
+// Bingo: every team gets the same squares in a different arrangement, so their lines differ.
+const LINE_POINTS = 3;
+function bingoFor(s, teamId) {
+  const size = s.photos.length >= 16 ? 4 : s.photos.length >= 9 ? 3 : s.photos.length >= 4 ? 2 : 0;
+  const cells = s.photos.slice(0, size * size).map((p) => p.id);
+  // A shuffle that is always the same for the same team.
+  let seed = 0; for (const ch of teamId) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  const found = new Set(s.finds.filter((f) => f.team_id === teamId && COUNTS.has(f.status)).map((f) => f.photo_id));
+  const at = (r, c) => found.has(cells[r * size + c]), idx = [...Array(size).keys()];
+  const lines = [];
+  for (const r of idx) if (idx.every((c) => at(r, c))) lines.push(idx.map((c) => r * size + c));
+  for (const c of idx) if (idx.every((r) => at(r, c))) lines.push(idx.map((r) => r * size + c));
+  if (size && idx.every((k) => at(k, k))) lines.push(idx.map((k) => k * size + k));
+  if (size && idx.every((k) => at(k, size - 1 - k))) lines.push(idx.map((k) => k * size + size - 1 - k));
+  const done = cells.filter((id) => found.has(id)).length;
+  return { size, cells, lines, done, full: size > 0 && done === cells.length };
+}
 const HINT_COST_MS = 2 * 60000;
 // Breadcrumbs: every team walks the same loop of photos but starts at a different point, so teams don't just follow each other.
 function trailFor(s, teamId) {
@@ -575,6 +598,11 @@ async function gameState(env, game) {
       reached_at: mine.length ? Math.max(...mine.map((f) => f.created_at)) + (game.kind === 'trail' ? HINT_COST_MS * hintRows.results.filter((h) => h.team_id === t.id).length : 0) : 0,
     };
   });
+  if (game.kind === 'bingo') {
+    // A point for each square, three more for each finished line.
+    const view = { photos: photos.results, finds: finds.results };
+    for (const t of scored) { const b = bingoFor(view, t.id); t.lines = b.lines.length; t.found = b.done; t.score = b.done + LINE_POINTS * b.lines.length; }
+  }
   scored.sort((a, b) => b.score - a.score || a.reached_at - b.reached_at);
   const data = {
     game: {
@@ -616,7 +644,7 @@ function playerView(s, me, mates) {
     const base = { id: t.id, name: t.name, color: t.color, members: t.members, players: t.players, roster: t.roster, submitted: revealed ? t.submitted : t.sent };
     return revealed ? { ...base, score: t.score, found: t.found, by_diff: t.by_diff, votes: t.votes } : base;
   });
-  const gallery = revealed && s.game.kind === 'snap'; // after the results, everyone sees every picture and votes
+  const gallery = revealed && usesPrompts(s.game); // after the results, everyone sees every picture (and in Snap Judgment, votes)
   if (!revealed) teams.sort((a, b) => b.submitted - a.submitted);
   // Before the reveal, hand-added finds (no player) stay hidden: they'd give away a yes.
   const visible = revealed ? s.finds : s.finds.filter((f) => f.player_id);
@@ -648,6 +676,12 @@ function playerView(s, me, mates) {
     const race = teams.map((t) => ({ ...t, submitted: s.teams.find((x) => x.id === t.id).found }));
     return { game: s.game, teams: race, photos, finds, mates, events, messages, stars: [],
       trail: { total: tr.total, done: tr.done, current: tr.current?.id || null, hint: hint ? hint.text : null, hints: s.hints.filter((h) => h.team_id === me.team_id).length } };
+  }
+  if (s.game.kind === 'bingo') {
+    // Bingo is played in the open: everyone sees how many squares and lines each team has.
+    const b = bingoFor(s, me.team_id);
+    const race = teams.map((t) => { const x = s.teams.find((y) => y.id === t.id); return { ...t, submitted: x.found, lines: x.lines }; });
+    return { game: s.game, teams: race, photos: s.photos, finds, mates, events, messages, stars: [], bingo: { size: b.size, cells: b.cells, lines: b.lines, done: b.done } };
   }
   return { game: s.game, teams, photos: s.photos, finds, mates, events, messages, stars };
 }
@@ -867,7 +901,7 @@ async function player(request, env, url) {
     const game = await gameById(env, me.game_id);
     if (!game) return json({ error: 'not_joined' }, 401);
     // Snap Judgment is judged by people, not by where you stood: a picture is all it needs.
-    const snap = game.kind === 'snap', located = Number.isFinite(lat) && Number.isFinite(lng) && !!form.get('lat');
+    const snap = usesPrompts(game), located = Number.isFinite(lat) && Number.isFinite(lng) && !!form.get('lat');
     if (!snap && !located) return json({ error: "We couldn't get your location. Please try again." }, 400);
     const status = effectiveStatus(game);
     if (status === 'setup' || status === 'starting') return json({ result: 'not_started' });
@@ -938,6 +972,12 @@ async function player(request, env, url) {
       if (!ins.meta.changes) return json({ result: 'already' });
     }
     await bump(env, game.id);
+    if (game.kind === 'bingo') {
+      // A full card ends the game for everyone.
+      const b = bingoFor(await gameState(env, await env.DB.prepare('SELECT * FROM games WHERE id = ?').bind(game.id).first()), me.team_id);
+      if (b.full && status === 'live') { await env.DB.prepare('UPDATE games SET ends_at = ? WHERE id = ? AND (ends_at IS NULL OR ends_at > ?)').bind(now(), game.id, now()).run(); await bump(env, game.id); }
+      return json({ result: 'submitted', lines: b.lines.length, done: b.done, full: b.full });
+    }
     return json({ result: 'submitted' });
   }
 
@@ -1019,12 +1059,12 @@ async function admin(request, env, url, who) {
       stmts.push(env.DB.prepare('UPDATE games SET boundary_geojson = ? WHERE id = ?').bind(JSON.stringify(DEFAULT_BOUNDARY), g.id));
     }
     await env.DB.batch(stmts);
-    if (!prev && kind === 'snap' && PACKS[pack]) await addPrompts(env, g.id, PACKS[pack].prompts);
+    if (!prev && (kind === 'snap' || kind === 'bingo') && packList(kind, pack)) await addPrompts(env, g.id, kind === 'bingo' ? packList(kind, pack).sort(() => Math.random() - 0.5).slice(0, 16) : packList(kind, pack));
     return json({ ok: true, id: g.id, code: g.code });
   }
 
   // Snap Judgment: the list of prompts, and the ready-made packs.
-  if (path === '/packs' && method === 'GET') return json({ packs: Object.entries(PACKS).map(([id, p]) => ({ id, name: p.name, count: p.prompts.length })) });
+  if (path === '/packs' && method === 'GET') return json({ packs: Object.entries(packsFor(url.searchParams.get('kind'))).map(([id, p]) => ({ id, name: p.name, count: p.prompts.length })) });
 
   // This host's games, newest first, and who they're signed in as.
   if (path === '/games' && method === 'GET') {
@@ -1068,9 +1108,9 @@ async function admin(request, env, url, who) {
 
   // Snap Judgment prompts: add one, or add a whole pack. They live with the photos, each with a drawn card as its picture.
   if (parts[0] === 'prompts' && method === 'POST') {
-    if (game.kind !== 'snap') return json({ error: 'This game uses photos, not prompts.' }, 400);
+    if (!usesPrompts(game)) return json({ error: 'This game uses photos, not prompts.' }, 400);
     const b = await request.json().catch(() => ({}));
-    const list = b.pack ? PACKS[b.pack]?.prompts : [[String(b.text || '').trim().slice(0, 120), [1, 2, 3].includes(+b.difficulty) ? +b.difficulty : 1]];
+    const list = b.pack ? packList(game.kind, b.pack) : [[String(b.text || '').trim().slice(0, 120), [1, 2, 3].includes(+b.difficulty) ? +b.difficulty : 1]];
     if (!list || !list[0][0]) return json({ error: 'Type what teams should photograph.' }, 400);
     const have = (await env.DB.prepare('SELECT COUNT(*) AS n FROM photos WHERE game_id = ?').bind(game.id).first()).n;
     if (have + list.length > 60) return json({ error: 'That is more than 60 prompts. Remove some first.' }, 400);

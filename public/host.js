@@ -65,8 +65,10 @@
   const GAMES = [
     ['snap', 'Snap Judgment', 'A list of things to photograph. Works anywhere, no setup. Everyone votes on the pictures at the end.'],
     ['spot', 'Déjà View', 'You take photos around the neighborhood. Teams race to stand in the same spots.'],
+    ['bingo', 'Bingo', 'A card of things to find and photograph. Works anywhere, no setup. Lines score extra.'],
     ['trail', 'Breadcrumbs', 'Your photos, one at a time. Find a spot and the next one appears. First team to the end wins.'],
   ];
+  const BINGO_PACKS = [['city', 'City streets'], ['park', 'Park'], ['neighborhood', 'Neighborhood'], ['team', 'Team day']];
   const PACKS = [['friends', 'Friends'], ['family', 'Family'], ['icebreaker', 'Ice breaker'], ['teamday', 'Team day'], ['holiday', 'Holiday gathering'], ['date', 'Just two of you']];
   function newGame() {
     page(`
@@ -75,13 +77,18 @@
         <div><label for="ngName">Name</label><input id="ngName" value="Our game" maxlength="60" required></div>
         <fieldset class="pick"><legend>Which game?</legend>${GAMES.map(([k, n, d], i) => `
           <label class="card pick-row"><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'}><span><b>${n}</b><br><span class="small muted">${d}</span></span></label>`).join('')}</fieldset>
-        <div id="packRow"><label for="ngPack">Start with a pack of prompts</label><select id="ngPack">${PACKS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div>
+        <div id="packRow"><label for="ngPack" id="ngPackLabel">Start with a pack of prompts</label><select id="ngPack">${PACKS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div>
         <button class="btn-primary btn-big">Make the game</button>
         <button type="button" class="btn-big" id="ngBack">Back</button>
         <p class="error" id="ngErr" role="alert"></p>
       </form>`);
     const kind = () => document.querySelector('[name=kind]:checked').value;
-    document.querySelectorAll('[name=kind]').forEach((r) => r.onchange = () => { $('#packRow').hidden = kind() !== 'snap'; });
+    document.querySelectorAll('[name=kind]').forEach((r) => r.onchange = () => {
+      const k = kind(), list = k === 'bingo' ? BINGO_PACKS : PACKS;
+      $('#packRow').hidden = k !== 'snap' && k !== 'bingo';
+      $('#ngPack').innerHTML = list.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+      $('#ngPackLabel').textContent = k === 'bingo' ? 'Where are you playing?' : 'Start with a pack of prompts';
+    });
     $('#ngBack').onclick = () => (H.token ? home() : welcome());
     $('#ngForm').onsubmit = async (e) => {
       e.preventDefault();
@@ -119,7 +126,7 @@
       ${games.length ? `<div class="game-list">${games.map((g) => `
         <a class="card game-row" href="/${esc(g.code)}/host">
           <span class="game-code">${esc(g.code || '')}</span>
-          <span class="grow"><b>${esc(g.name)}</b><br><span class="small muted">${{ snap: 'Snap Judgment', trail: 'Breadcrumbs' }[g.kind] || 'Déjà View'} · ${STATUS[g.status] || g.status} · ${g.players} player${g.players === 1 ? '' : 's'}</span></span>
+          <span class="grow"><b>${esc(g.name)}</b><br><span class="small muted">${{ snap: 'Snap Judgment', trail: 'Breadcrumbs', bingo: 'Bingo' }[g.kind] || 'Déjà View'} · ${STATUS[g.status] || g.status} · ${g.players} player${g.players === 1 ? '' : 's'}</span></span>
           <span aria-hidden="true">›</span>
         </a>`).join('')}</div>` : '<p class="muted">No games yet.</p>'}
       ${passCard()}
