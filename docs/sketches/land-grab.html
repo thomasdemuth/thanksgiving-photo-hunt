@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sketches: Breadcrumbs, Land Grab, Bingo</title>
+<style>
+:root{--o:#e8590c;--ink:#111;--paper:#f7f5f0;--line:#d6d6d6;--muted:#666;--red:#ee352e;--blue:#0039a6;--green:#00933c;--amber:#f59f00}
+*{box-sizing:border-box}body{margin:0;background:#e9e7e1;font:400 16px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink);padding:32px}
+.row{display:flex;gap:36px;justify-content:center;align-items:flex-start}
+.col h2{margin:0 0 4px;font-size:22px;font-weight:800}.col p{margin:0 0 14px;color:var(--muted);max-width:340px;font-size:14px}
+.ph{width:340px;height:680px;background:var(--paper);border:3px solid var(--ink);border-radius:28px;overflow:hidden;display:flex;flex-direction:column}
+.top{background:var(--ink);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:8px;font-weight:700}
+.b{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:800}
+.grow{flex:1}.body{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px}
+.btn{background:var(--ink);color:#fff;font-weight:700;text-align:center;padding:16px;border-radius:6px;font-size:17px}
+.link{text-align:center;color:var(--muted);font-size:14px;text-decoration:underline}
+.small{font-size:13px;color:var(--muted)}
+/* breadcrumbs */
+.photo{flex:1;border-radius:6px;background:linear-gradient(#9cc3e6 0 45%,#7a9a5c 45% 100%);position:relative;overflow:hidden}
+.photo:before{content:"";position:absolute;left:18%;bottom:30%;width:34%;height:42%;background:#c8b08a;border:3px solid #8a7453}
+.photo:after{content:"";position:absolute;right:14%;bottom:28%;width:16%;height:60%;background:#5d7f45;border-radius:50% 50% 8px 8px}
+.trail{display:flex;gap:6px;align-items:center}.trail i{width:22px;height:8px;border-radius:4px;background:var(--line)}.trail i.d{background:var(--ink)}.trail i.n{background:var(--o)}
+/* land grab */
+.map{flex:1;border-radius:6px;background:#ecebe4;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(6,1fr);gap:3px;padding:3px;position:relative}
+.map div{background:#fff;border-radius:3px}.map .r{background:var(--red)}.map .bl{background:var(--blue)}.map .g{background:var(--green)}
+.map .me{outline:4px solid var(--ink);outline-offset:-4px;position:relative}.map .me:after{content:"";position:absolute;inset:0;margin:auto;width:14px;height:14px;border-radius:50%;background:#1a73e8;border:3px solid #fff}
+.score{display:flex;gap:14px;font-weight:700;font-size:15px;align-items:center}
+.note{background:#fff;border:2px solid var(--ink);border-radius:6px;padding:10px 12px;font-size:14px}
+/* bingo */
+.card{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.card div{aspect-ratio:1;background:#fff;border:2px solid var(--ink);border-radius:6px;font-size:11.5px;font-weight:700;padding:6px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2}
+.card .x{border-color:transparent;color:#fff;position:relative}.card .x:after{content:"✓";position:absolute;right:4px;bottom:2px;font-size:13px}
+.card .w{box-shadow:0 0 0 3px var(--o)}
+</style></head><body><style>.map .lock{position:relative}.map .lock:after{content:"🔒";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px}
+.task{background:#fff;border:2px solid var(--ink);border-radius:6px;padding:18px;font-size:24px;font-weight:800;line-height:1.15;text-align:center;flex:1;display:flex;align-items:center;justify-content:center}
+.pill{display:inline-flex;align-items:center;gap:6px;font-weight:700}</style><div class="row">
+<div class="col"><h2>1. The map</h2><p>Walk into a square. The button says what you can do there. A lock means it was just taken and is safe for 10 minutes.</p>
+<div class="ph"><div class="top"><span class="b" style="background:var(--red)">R</span>Red team<span class="grow"></span>18:05 left</div><div class="body"><div class="score"><span><span class="b" style="background:var(--red)">R</span> 7</span><span><span class="b" style="background:var(--blue)">B</span> 6</span><span><span class="b" style="background:var(--green)">G</span> 4</span><span class="grow"></span><span class="small">13 free</span></div>
+<div class="map"><div class="r"></div><div class="r"></div><div></div><div></div><div class="bl"></div><div class="r"></div><div></div><div></div><div class="bl"></div><div class="bl"></div><div class="r"></div><div class="r"></div><div class="bl me"></div><div class="bl lock"></div><div></div><div></div><div class="r"></div><div></div><div class="g"></div><div class="bl"></div><div></div><div class="r"></div><div class="g"></div><div class="g"></div><div></div><div></div><div></div><div></div><div class="g"></div><div></div></div><div class="btn">Take this square from Blue</div><div class="small" style="text-align:center">Blue took Maple &amp; 3rd from you 2 minutes ago</div></div></div></div>
+<div class="col"><h2>2. Taking a square</h2><p>Each square has a photo task. Do it while standing in the square and it turns your colour.</p>
+<div class="ph"><div class="top"><span class="b" style="background:var(--red)">R</span>Red team<span class="grow"></span>18:05 left</div><div class="body"><div class="pill"><span class="b" style="background:var(--blue)">B</span> Blue holds this square</div>
+<div class="task">Your whole team pointing at something blue</div><div class="btn">📸 Take the picture</div><div class="link">Back to the map</div></div></div></div>
+<div class="col"><h2>3. It's yours</h2><p>The square is locked for 10 minutes. To take it back, another team walks here and does a new task.</p>
+<div class="ph"><div class="top"><span class="b" style="background:var(--red)">R</span>Red team<span class="grow"></span>18:05 left</div><div class="body"><div class="score"><span><span class="b" style="background:var(--red)">R</span> 8</span><span><span class="b" style="background:var(--blue)">B</span> 5</span><span><span class="b" style="background:var(--green)">G</span> 4</span><span class="grow"></span><span class="small">13 free</span></div>
+<div class="map"><div class="r"></div><div class="r"></div><div></div><div></div><div class="bl"></div><div class="r"></div><div></div><div></div><div class="bl"></div><div class="bl"></div><div class="r"></div><div class="r"></div><div class="r me lock"></div><div class="bl lock"></div><div></div><div></div><div class="r"></div><div></div><div class="g"></div><div class="bl"></div><div></div><div class="r"></div><div class="g"></div><div class="g"></div><div></div><div></div><div></div><div></div><div class="g"></div><div></div></div><div class="btn" style="background:#fff;color:var(--ink);border:2px solid var(--ink)">This square is yours · safe for 9:58</div><div class="small" style="text-align:center">Walk to another square to claim it</div></div></div></div>
+</div></body></html>
